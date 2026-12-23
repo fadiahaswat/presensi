@@ -13,35 +13,26 @@ export interface VerifiedLocation {
 
 // Check if browser reports location as mocked
 export function isLocationMocked(position: GeolocationPosition): boolean {
-  // Check for common spoofing indicators
   const accuracy = position.coords.accuracy;
+  const { latitude, longitude } = position.coords;
 
-  // Very high accuracy with very round numbers can indicate mock
-  const latRounded = Math.round(position.coords.latitude * 1000000) / 1000000;
-  const lngRounded = Math.round(position.coords.longitude * 1000000) / 1000000;
-  const isLatRounded = latRounded === position.coords.latitude;
-  const isLngRounded = lngRounded === position.coords.longitude;
-
-  // Check if accuracy is suspiciously good (less than 5m)
-  const isSuspiciousAccuracy = accuracy < 5 && (isLatRounded || isLngRounded);
-
-  // Check for constant mock locations (common test coordinates)
-  const mockLocations = [
-    { lat: 0, lng: 0 },
-    { lat: -6.2, lng: 106.8 },
-    { lat: -7.8, lng: 110.3 },
-  ];
-
-  for (const mock of mockLocations) {
-    if (
-      Math.abs(position.coords.latitude - mock.lat) < 0.001 &&
-      Math.abs(position.coords.longitude - mock.lng) < 0.001
-    ) {
-      return true;
-    }
+  // Accuracy of exactly 0m or negative is impossible on real hardware GNSS
+  if (!Number.isFinite(accuracy) || accuracy <= 0) {
+    return true;
   }
 
-  return isSuspiciousAccuracy;
+  // Exact integer coordinates (e.g. 0.0, 0.0) indicate uninitialized/mock GPS
+  const isNullIsland = Math.abs(latitude) < 0.0001 && Math.abs(longitude) < 0.0001;
+  if (isNullIsland) {
+    return true;
+  }
+
+  // Exact 1-decimal placeholder coordinates (e.g., exactly -6.200000, 106.800000) with unrealistic 0-1m accuracy
+  const isExactPlaceholder =
+    Math.abs(latitude * 10 - Math.round(latitude * 10)) < 1e-7 &&
+    Math.abs(longitude * 10 - Math.round(longitude * 10)) < 1e-7;
+
+  return isExactPlaceholder && accuracy < 1;
 }
 
 // Calculate distance between two coordinates (Haversine formula)

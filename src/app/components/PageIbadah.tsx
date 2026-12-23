@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   ChevronLeft, Clock, Calendar, MapPin, RefreshCw, Navigation,
   Sunrise, Sun, Sunset, Moon, AlertCircle
@@ -47,24 +47,50 @@ export const PageIbadah: React.FC<PageIbadahProps> = ({
   };
 
   // Request compass sensor permission only when user switches to Kiblat tab
-  const [sensorRequested, setSensorRequested] = useState(false);
+  const sensorPermGrantedRef = useRef(false);
 
   useEffect(() => {
-    if (tab !== "kiblat" || sensorRequested) return;
+    if (tab !== "kiblat") return;
 
-    setSensorRequested(true);
+    let cancelled = false;
+    let listening = false;
     const handler = (e: DeviceOrientationEvent) => {
-      const h = (e as any).webkitCompassHeading ?? (e.alpha != null ? (360-e.alpha) : null);
+      const h = (e as any).webkitCompassHeading ?? (e.alpha != null ? (360 - e.alpha) : null);
       if (h != null) setHeading(h);
     };
-    const req = (DeviceOrientationEvent as any).requestPermission;
-    if (typeof req === "function") {
-      req().then((p:string)=>{ if(p==="granted") window.addEventListener("deviceorientation",handler); else setPermDenied(true); }).catch(()=>setPermDenied(true));
+
+    const startListening = () => {
+      if (cancelled || listening) return;
+      listening = true;
+      window.addEventListener("deviceorientation", handler);
+    };
+
+    const req = (typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any).requestPermission : undefined);
+    if (typeof req === "function" && !sensorPermGrantedRef.current) {
+      req()
+        .then((p: string) => {
+          if (cancelled) return;
+          if (p === "granted") {
+            sensorPermGrantedRef.current = true;
+            startListening();
+          } else {
+            setPermDenied(true);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setPermDenied(true);
+        });
     } else {
-      window.addEventListener("deviceorientation",handler);
+      startListening();
     }
-    return ()=>{ window.removeEventListener("deviceorientation",handler); };
-  },[tab, sensorRequested]);
+
+    return () => {
+      cancelled = true;
+      if (listening) {
+        window.removeEventListener("deviceorientation", handler);
+      }
+    };
+  }, [tab]);
 
   // Demo rotation fallback only when viewing Kiblat tab and physical sensor is unavailable
   useEffect(() => {

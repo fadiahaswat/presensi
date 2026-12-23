@@ -36,6 +36,33 @@ export function AlarmNotificationManager({
     localStorage.setItem("muallimin_reminder_offset", String(reminderOffset));
   }, [reminderOffset]);
 
+  const testTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (testTimerRef.current) {
+        clearTimeout(testTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showSafeNotification = async (title: string, options: NotificationOptions) => {
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && typeof reg.showNotification === "function") {
+          await reg.showNotification(title, options);
+          return;
+        }
+      }
+      if (typeof Notification !== "undefined") {
+        new Notification(title, options);
+      }
+    } catch (err) {
+      console.warn("Notification display fallback warning:", err);
+    }
+  };
+
   const requestPermission = async () => {
     if (!("Notification" in window)) {
       appAlert("Browser atau perangkat Anda belum mendukung Web Notification API.", "Fitur Notifikasi", "warning");
@@ -45,7 +72,7 @@ export function AlarmNotificationManager({
       const perm = await Notification.requestPermission();
       setNotifPermission(perm);
       if (perm === "granted") {
-        new Notification("Notifikasi Presensi Aktif", {
+        await showSafeNotification("Notifikasi Presensi Aktif", {
           body: "Pengingat waktu presensi shalat Musyrif Mu'allimin telah berhasil diaktifkan.",
           icon: "/muallimin-logo.png"
         });
@@ -58,9 +85,9 @@ export function AlarmNotificationManager({
   // Play a soft chime sound via Web Audio API synthesizer
   const playChime = () => {
     try {
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioContext) return;
-      const ctx = new AudioContext();
+      const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextCtor) return;
+      const ctx = new AudioContextCtor();
       
       const now = ctx.currentTime;
       const osc1 = ctx.createOscillator();
@@ -87,6 +114,11 @@ export function AlarmNotificationManager({
       osc2.start(now + 0.1);
       osc1.stop(now + 1.2);
       osc2.stop(now + 1.2);
+
+      // Properly close AudioContext after playback completes to prevent hardware audio slot leaks
+      osc2.onended = () => {
+        ctx.close().catch(() => {});
+      };
     } catch (err) {
       console.error("Audio playback error:", err);
     }
@@ -99,14 +131,15 @@ export function AlarmNotificationManager({
     }
 
     if (notifPermission === "granted") {
-      new Notification(`Pengingat: Waktu Shalat ${nextPrayerName} Telah Dekat`, {
+      showSafeNotification(`Pengingat: Waktu Shalat ${nextPrayerName} Telah Dekat`, {
         body: `Waktu ${nextPrayerName} pukul ${nextPrayerTime} WIB. Siapkan presensi musyrif dan absensi santri.`,
         icon: "/muallimin-logo.png"
       });
     }
 
     setTested(true);
-    setTimeout(() => setTested(false), 3000);
+    if (testTimerRef.current) clearTimeout(testTimerRef.current);
+    testTimerRef.current = setTimeout(() => setTested(false), 3000);
   };
 
   return (

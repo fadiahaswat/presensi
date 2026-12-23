@@ -28,6 +28,7 @@ export function usePhoto(
   recordId: string | null,
   photoField: string,
   initialPhoto: string | null | undefined
+): UsePhotoResult {
   const isDisplayable = (url: string | null | undefined): boolean => {
     return Boolean(
       url &&

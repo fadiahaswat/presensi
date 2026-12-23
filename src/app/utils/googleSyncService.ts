@@ -400,6 +400,18 @@ class GoogleSyncService {
         controller.signal.removeEventListener('abort', onParentAbort);
         lastError = err;
 
+        // If explicitly cancelled by a newer call (parent controller aborted), stop immediately
+        if (controller.signal.aborted) {
+          this.pendingRequests.delete(operation);
+          throw err;
+        }
+
+        const isNonRetryable = err?.message?.includes("Non-retryable client error");
+        if (isNonRetryable) {
+          this.pendingRequests.delete(operation);
+          throw err;
+        }
+
         if (err.name === 'AbortError') {
           this.logError(operation, `Timeout/failed after ${timeoutMs}ms`, attempt);
           if (attempt === maxAttempts - 1) {
@@ -414,8 +426,8 @@ class GoogleSyncService {
           }
         }
 
-        // Retry on timeout or retryable errors with jitter
-        if (attempt < maxAttempts - 1 && err.name === 'AbortError') {
+        // Backoff with jitter before retrying any transient error (timeout or network error)
+        if (attempt < maxAttempts - 1) {
           const delay = Math.round(RETRY_BASE_DELAY * Math.pow(2, attempt) + Math.random() * 250);
           this.logDebug(operation, `retry ${attempt + 1}/${maxAttempts} in ${delay}ms...`);
           await this.sleep(delay);
@@ -549,9 +561,8 @@ class GoogleSyncService {
   }
 
   public enqueue(table: string, record: any, action: "upsert" | "delete" = "upsert", immediate: boolean = false) {
-
-
-    const id = String(record.id || crypto.randomUUID());
+    const fallbackId = `id_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const id = String(record.id || (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : fallbackId));
     const now = new Date().toISOString();
 
     const normalizedRecord = {
@@ -764,11 +775,18 @@ class GoogleSyncService {
 
       const resData = await res.json();
       if (resData.status === "success") {
-        const flushedIds = new Set(batchItems.map(b => `${b.table}:${b.id}`));
-        this.queue = this.queue.filter(q => !flushedIds.has(`${q.table}:${q.id}`));
+        // Only remove items whose timestamp matches what was actually flushed (preserve newer in-flight edits!)
+        const flushedTimestamps = new Map<string, string>();
+        for (const b of batchItems) {
+          flushedTimestamps.set(`${b.table}:${b.id}`, b.timestamp);
+        }
+        this.queue = this.queue.filter(q => {
+          const flushedTs = flushedTimestamps.get(`${q.table}:${q.id}`);
+          return !flushedTs || q.timestamp !== flushedTs;
+        });
         this.saveQueue();
 
-        const nowIso = new Date().toISOString();
+        const nowIso = resData.serverTime || new Date().toISOString();
         this.lastSyncedAt = nowIso;
         try { localStorage.setItem(LAST_SYNC_KEY, nowIso); } catch (_) {}
 
@@ -1026,7 +1044,23 @@ class GoogleSyncService {
         const data = localStorage.getItem(key);
         if (data) {
           const parsed = JSON.parse(data);
-          cached[table] = Array.isArray(parsed) ? parsed : [];
+          if (Array.isArray(parsed)) {
+            cached[table] = parsed;
+          } else if (parsed && typeof parsed === 'object') {
+            const flattened: any[] = [];
+            for (const [mId, byDate] of Object.entries(parsed)) {
+              if (byDate && typeof byDate === 'object' && !Array.isArray(byDate)) {
+                for (const [dt, entry] of Object.entries(byDate as Record<string, any>)) {
+                  if (entry && typeof entry === 'object') {
+                    flattened.push({ id: `${mId}_${dt}`, musyrifId: mId, date: dt, ...entry });
+                  }
+                }
+              }
+            }
+            cached[table] = flattened;
+          } else {
+            cached[table] = [];
+          }
         }
       } catch (_) {}
     }
@@ -1041,12 +1075,12 @@ class GoogleSyncService {
   public async fetchAllFromCloud(forceRefresh: boolean = false): Promise<Record<string, any[]> | null> {
     if (!this.gasUrl || !navigator.onLine) {
       // Offline: use local cache
-      return this.getMergedLocalData();
+      return await this.getMergedLocalData();
     }
 
     // If not forcing refresh and we have local data, use it first
     if (!forceRefresh && !this.shouldRefreshFromCloud()) {
-      const localData = this.getMergedLocalData();
+      const localData = await this.getMergedLocalData();
       if (localData && Object.keys(localData).length > 0) {
         console.log('[SyncService] Using local cache (no refresh needed)');
         return localData;
@@ -1056,7 +1090,7 @@ class GoogleSyncService {
     // Skip if unhealthy
     if (!this.isHealthy && this.consecutiveFailures >= this.maxConsecutiveFailures) {
       this.logDebug('fetchAllFromCloud', 'Skipping due to poor connection health, using local cache');
-      return this.getMergedLocalData();
+      return await this.getMergedLocalData();
     }
 
     this.updateStatus("syncing");
@@ -1071,7 +1105,7 @@ class GoogleSyncService {
       const sanitizedData = this.sanitizeData(json.data);
 
       if (json.status === "success" && sanitizedData) {
-        const nowIso = new Date().toISOString();
+        const nowIso = json.serverTime || new Date().toISOString();
         this.lastSyncedAt = nowIso;
         try { localStorage.setItem(LAST_SYNC_KEY, nowIso); } catch (_) {}
 
@@ -1105,7 +1139,7 @@ class GoogleSyncService {
           }
         }
 
-        this.updateStatus("synced");
+        this.updateStatus(this.queue.length > 0 ? "pending" : "synced");
         console.log(`[SyncService] fetchAllFromCloud completed successfully (core text data hydrated)`);
         this.pendingRequests.delete(operation);
 
@@ -1115,16 +1149,17 @@ class GoogleSyncService {
         return sanitizedData;
       }
       this.pendingRequests.delete(operation);
-      return this.getMergedLocalData();
+      return await this.getMergedLocalData();
     } catch (err: any) {
       const errorMsg = err.message || err.toString();
       this.logWarn(operation, `Failed: ${errorMsg}. Using local cache with full photos.`);
 
       // FALLBACK: Use local data (which has full photos)
-      const localData = this.getMergedLocalData();
+      const localData = await this.getMergedLocalData();
       if (localData && Object.keys(localData).length > 0) {
         console.log(`[SyncService] fetchAllFromCloud: Using local cache with full photos as fallback`);
-        this.updateStatus("synced"); // Not error because we have local data
+        const fallbackStatus: SyncStatus = !navigator.onLine ? "offline" : "error";
+        this.updateStatus(fallbackStatus, !navigator.onLine ? "Mode Offline (menggunakan cache lokal)" : `Gagal sinkronisasi cloud: ${errorMsg}`);
         for (const tableName in localData) {
           this.dataListeners.forEach(fn => fn(tableName, localData[tableName], true));
         }
@@ -1133,7 +1168,7 @@ class GoogleSyncService {
       }
 
       // No local data available
-      this.updateStatus("error", `Sync gagal: ${errorMsg}. Coba lagi dalam beberapa menit.`);
+      this.updateStatus(!navigator.onLine ? "offline" : "error", `Sync gagal: ${errorMsg}. Coba lagi dalam beberapa menit.`);
       this.pendingRequests.delete(operation);
       return null;
     }
@@ -1154,12 +1189,12 @@ class GoogleSyncService {
    * Get local data merged with cached photos from IndexedDB
    * This ensures we have FULL photos, not just thumbnails from cloud
    */
-  private getMergedLocalData(): Record<string, any[]> | null {
+  private async getMergedLocalData(): Promise<Record<string, any[]> | null> {
     const cachedData = this.getCachedData();
     if (Object.keys(cachedData).length === 0) return null;
 
     // Merge with photos from IndexedDB
-    this.mergeLocalPhotos(cachedData);
+    await this.mergeLocalPhotos(cachedData);
 
     return cachedData;
   }
@@ -1222,8 +1257,8 @@ class GoogleSyncService {
       for (const item of pendingResolutions) {
         for (const key of item.keys) {
           const cachedData = photoMap.get(key);
-          if (cachedData && cachedData.startsWith('data:image')) {
-            if (item.isRef || cachedData.length > item.photoValue.length) {
+          if (cachedData && (cachedData.startsWith('data:image') || cachedData.startsWith('https://') || cachedData.startsWith('http://'))) {
+            if (item.isRef || (cachedData.startsWith('data:image') && cachedData.length > item.photoValue.length)) {
               item.record[item.field] = cachedData;
               break;
             }
@@ -1398,7 +1433,7 @@ class GoogleSyncService {
           this.restartPolling();
         }
 
-        const nowIso = new Date().toISOString();
+        const nowIso = json.serverTime || new Date().toISOString();
         this.lastSyncedAt = nowIso;
         try { localStorage.setItem(LAST_SYNC_KEY, nowIso); } catch (_) {}
 
@@ -1672,11 +1707,20 @@ class GoogleSyncService {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
       try {
+        const clientTimestamp = Date.now();
+        const resetPayload: Record<string, any> = {
+          action: "reset_all_data",
+          clientTimestamp,
+        };
+        const signature = await generateHmacSha256(`reset_all_data:${clientTimestamp}`, SYAMSA_API_SECRET);
+        if (signature) {
+          resetPayload.signature = signature;
+        }
         await fetch(this.gasUrl, {
           method: "POST",
           mode: "cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "reset_all_data" }),
+          body: JSON.stringify(resetPayload),
           signal: controller.signal
         });
         clearTimeout(timeoutId);

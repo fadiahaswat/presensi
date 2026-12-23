@@ -218,7 +218,7 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
         </div>
 
         {/* Integrated Filter Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none bg-slate-50/80 p-1.5 rounded-2xl border border-slate-100/80">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-50/80 p-1.5 rounded-2xl border border-slate-100/80">
           {[
             { id: "all", label: "Semua" },
             { id: "sunnah", label: "Puasa Sunnah" },
@@ -229,7 +229,7 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
               key={f.id}
               type="button"
               onClick={() => setFilterType(f.id as any)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 filterType === f.id
                   ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80"
                   : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
@@ -244,14 +244,14 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
       {/* Main Content Layout: Grid (8 cols) + Detail Sidebar (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* Calendar Grid Container */}
-        <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-3xl p-3.5 sm:p-5 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between">
           <div>
             {/* Day of Week Headers */}
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-2 text-center">
               {DAY_NAMES.map((name, idx) => (
                 <div
                   key={name}
-                  className={`py-2 text-[11px] sm:text-xs font-black uppercase tracking-wider rounded-xl ${
+                  className={`py-1.5 px-0.5 text-[10px] sm:text-[11px] font-black uppercase tracking-tight rounded-xl ${
                     idx === 0
                       ? "text-rose-700 bg-rose-50 border border-rose-100"
                       : idx === 5
@@ -259,7 +259,8 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
                       : "text-slate-600 bg-slate-50 border border-slate-100"
                   }`}
                 >
-                  {name}
+                  <span className="sm:hidden">{name.slice(0, 3)}</span>
+                  <span className="hidden sm:inline">{name}</span>
                 </div>
               ))}
             </div>
@@ -270,7 +271,7 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
               {Array.from({ length: firstDayOfWeek }).map((_, i) => (
                 <div
                   key={`empty-${i}`}
-                  className="h-14 sm:h-16 md:h-18 rounded-xl bg-slate-50/40 border border-slate-100/60 opacity-25"
+                  className="min-h-[4.25rem] sm:min-h-[4.75rem] rounded-xl bg-slate-50/40 border border-slate-100/60 opacity-25"
                 />
               ))}
 
@@ -298,7 +299,7 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
                       setSelectedHijriDay(d.day);
                       if (onSelectDate) onSelectDate(d.gregorianDate);
                     }}
-                    className={`relative h-14 sm:h-16 md:h-18 p-1.5 sm:p-2 rounded-xl text-left transition-all flex flex-col justify-between border ${
+                    className={`relative min-h-[4.25rem] sm:min-h-[4.75rem] p-1 sm:p-1.5 rounded-xl text-left transition-all flex flex-col justify-between border ${
                       isSelected
                         ? "bg-gradient-to-br from-emerald-600 to-teal-700 text-white ring-2 ring-emerald-500/30 border-emerald-600 shadow-md scale-[1.02] z-10"
                         : d.isToday
@@ -315,7 +316,7 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
                     {/* Top Row: Hijri Day Number & Status Icon */}
                     <div className="flex items-center justify-between w-full">
                       <span
-                        className={`font-black text-sm sm:text-base font-mono leading-none ${
+                        className={`font-black text-xs sm:text-sm font-mono leading-none ${
                           isSelected ? "text-white" : "text-slate-900"
                         }`}
                       >
@@ -324,25 +325,25 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
 
                       {isHaram ? (
                         <Ban
-                          className={`w-3.5 h-3.5 ${
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
                             isSelected ? "text-rose-200" : "text-rose-500"
                           }`}
                         />
                       ) : isSunnah || isAyyamulBidh ? (
                         <Moon
-                          className={`w-3.5 h-3.5 ${
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
                             isSelected ? "text-amber-200" : "text-amber-600"
                           }`}
                         />
                       ) : isWajib ? (
                         <Star
-                          className={`w-3.5 h-3.5 ${
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
                             isSelected ? "text-emerald-200" : "text-emerald-600"
                           }`}
                         />
                       ) : hasEvent ? (
                         <Sparkles
-                          className={`w-3.5 h-3.5 ${
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
                             isSelected ? "text-purple-200" : "text-purple-600"
                           }`}
                         />
@@ -350,16 +351,17 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
                     </div>
 
                     {/* Bottom Row: Gregorian Date & Pasaran */}
-                    <div className="w-full">
+                    <div className="w-full min-w-0">
                       <div
-                        className={`text-[10px] sm:text-xs font-bold leading-tight truncate ${
+                        className={`text-[9.5px] sm:text-[10.5px] font-bold leading-tight whitespace-nowrap ${
                           isSelected ? "text-emerald-100" : "text-slate-700"
                         }`}
                       >
-                        {format(d.gregorianDate, "d MMM", { locale: id })}
+                        <span className="sm:hidden">{format(d.gregorianDate, "d/M")}</span>
+                        <span className="hidden sm:inline">{format(d.gregorianDate, "d MMM", { locale: id })}</span>
                       </div>
                       <div
-                        className={`text-[9px] sm:text-[10px] font-medium leading-none mt-0.5 truncate ${
+                        className={`text-[8.5px] sm:text-[9.5px] font-medium leading-tight mt-0.5 truncate ${
                           isSelected ? "text-emerald-200" : "text-slate-400"
                         }`}
                       >
@@ -369,7 +371,7 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
 
                     {/* Today Ping Dot */}
                     {d.isToday && !isSelected && (
-                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                     )}
                   </button>
                 );
@@ -405,11 +407,11 @@ export const PageKalenderHijriah: React.FC<PageKalenderHijriahProps> = ({
               {/* Selected Day Hero Card */}
               <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full font-mono">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full font-mono whitespace-nowrap">
                     {selectedDayInfo.dayName} {selectedDayInfo.pasaran}
                   </span>
                   {selectedDayInfo.isToday && (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                       Hari Ini
                     </span>
                   )}

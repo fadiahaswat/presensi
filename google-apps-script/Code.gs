@@ -77,15 +77,30 @@ function isDataUrl(str) {
 function uploadBase64ToDrive(dataUrl, fileName, folder) {
   try {
     const parts = dataUrl.split(";base64,");
-    const contentType = parts[0].replace("data:", "");
+    const contentType = parts[0].replace("data:", "").trim().toLowerCase();
     const base64Data = parts[1];
-    const decoded = Utilities.base64Decode(base64Data);
 
-    let extension = ".jpg";
-    if (contentType.indexOf("png") > -1) extension = ".png";
-    else if (contentType.indexOf("pdf") > -1) extension = ".pdf";
-    else if (contentType.indexOf("webp") > -1) extension = ".webp";
-    else if (contentType.indexOf("svg") > -1) extension = ".svg";
+    // Validasi tipe MIME yang diizinkan (cegah upload HTML/JS/SVG berbahaya)
+    const ALLOWED_MIME_EXTENSIONS = {
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "image/png": ".png",
+      "image/webp": ".webp",
+      "image/gif": ".gif",
+      "application/pdf": ".pdf"
+    };
+    const extension = ALLOWED_MIME_EXTENSIONS[contentType];
+    if (!extension) {
+      console.warn("BLOCKED: Tipe file upload tidak diizinkan:", contentType);
+      return "";
+    }
+
+    const decoded = Utilities.base64Decode(base64Data);
+    // Batas ukuran file maksimal 10MB
+    if (decoded.length > 10 * 1024 * 1024) {
+      console.warn("BLOCKED: Ukuran file melebihi batas 10MB:", decoded.length);
+      return "";
+    }
 
     let finalFileName = fileName || ("presensi_upload_" + Date.now());
     if (!finalFileName.toLowerCase().endsWith(extension)) {
@@ -150,7 +165,7 @@ function processAndUploadFilesRecursively(data, folder, prefix) {
 }
 
 // Kunci Rahasia HMAC (Anti-Bot & Anti-Data-Injection Shield)
-// Dapat diatur juga di PropertiesService: File > Project Settings > Script Properties > SYAMSA_API_SECRET
+// PENTING: Atur di PropertiesService: Project Settings > Script Properties > SYAMSA_API_SECRET
 const DEFAULT_API_SECRET = "syamsa_muallimin_sec_token_2026_9x8q";
 
 function getSecuritySecret() {
@@ -160,6 +175,20 @@ function getSecuritySecret() {
     if (sec && sec.trim()) return sec.trim();
   } catch (_) {}
   return DEFAULT_API_SECRET;
+}
+
+/**
+ * Constant-time string comparison untuk mencegah timing attack pada verifikasi HMAC.
+ */
+function constantTimeEqual(a, b) {
+  const strA = String(a || "");
+  const strB = String(b || "");
+  if (strA.length !== strB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < strA.length; i++) {
+    diff |= strA.charCodeAt(i) ^ strB.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 /**
@@ -174,7 +203,7 @@ function verifyHmacSignature(message, signature) {
       const byteVal = (b < 0 ? b + 256 : b);
       return (byteVal < 16 ? "0" : "") + byteVal.toString(16);
     }).join("");
-    return computedHex.toLowerCase() === String(signature).toLowerCase();
+    return constantTimeEqual(computedHex.toLowerCase(), String(signature).toLowerCase());
   } catch (err) {
     console.error("Gagal verifikasi HMAC:", err);
     return false;
@@ -211,17 +240,28 @@ function doPost(e) {
     const payload = JSON.parse(e.postData.contents);
     const action = payload.action || "batch_upsert";
 
-    // === SHIELD ANTI-INJEKSI & BOT: WAJIB VERIFIKASI HMAC SIGNATURE ===
-    if (action === "multi_table_upsert" || action === "batch_upsert" || action === "batchSync") {
+    // === SHIELD ANTI-INJEKSI & BOT: WAJIB VERIFIKASI HMAC SIGNATURE UNTUK SEMUA AKSI MUTASI ===
+    const PROTECTED_ACTIONS = [
+      "multi_table_upsert",
+      "batch_upsert",
+      "batchSync",
+      "reset_all_data",
+      "cleanup_duplicate_photos",
+      "deduplicate_drive_photos"
+    ];
+
+    if (PROTECTED_ACTIONS.indexOf(action) !== -1) {
       let signMessage = "";
-      if (action === "multi_table_upsert") {
+      if (action === "multi_table_upsert" || action === "batchSync") {
         signMessage = action + ":" + (payload.clientTimestamp || "") + ":" + JSON.stringify(payload.tables || {});
       } else if (action === "batch_upsert") {
         signMessage = action + ":" + (payload.table || "") + ":" + (payload.clientTimestamp || "") + ":" + JSON.stringify(payload.records || []);
+      } else {
+        signMessage = action + ":" + (payload.clientTimestamp || "");
       }
 
       if (!payload.signature) {
-        console.warn("BLOCKED: Request ditolak karena tidak memiliki signature keamanan!");
+        console.warn("BLOCKED: Request ditolak karena tidak memiliki signature keamanan! Action:", action);
         return createResponse({
           status: "error",
           message: "Akses Ditolak: Request wajib menyertakan signature HMAC autentik."
@@ -230,7 +270,7 @@ function doPost(e) {
 
       const isValid = verifyHmacSignature(signMessage, payload.signature);
       if (!isValid) {
-        console.warn("BLOCKED: Injeksi data ditolak karena signature HMAC tidak valid!");
+        console.warn("BLOCKED: Injeksi data ditolak karena signature HMAC tidak valid! Action:", action);
         return createResponse({
           status: "error",
           message: "Akses Ditolak: Signature keamanan HMAC tidak valid (Deteksi Injeksi Data/Bot)."
@@ -436,13 +476,10 @@ function doGet(e) {
     }
 
     if (action === "cleanup_duplicate_photos" || action === "deduplicate_drive_photos") {
-      const result = cleanupDuplicateDriveFiles();
       return createResponse({
-        status: "success",
-        action: action,
-        result: result,
-        serverTime: new Date().toISOString()
-      });
+        status: "error",
+        message: "Method Not Allowed: Gunakan POST bertanda tangan HMAC untuk membersihkan file duplikat."
+      }, 405);
     }
 
     return createResponse({ status: "error", message: "Action tidak dikenal: " + action }, 400);
@@ -565,9 +602,13 @@ function executeBatchUpsert(sheet, records) {
  * Utility: Dapatkan atau buat sheet baru dengan header standar
  */
 function getOrCreateSheet(spreadsheet, tableName) {
-  let sheet = spreadsheet.getSheetByName(tableName);
+  const cleanName = String(tableName || "").trim();
+  if (!cleanName || cleanName.length > 64 || cleanName.startsWith("_") || !/^[A-Za-z0-9_-]+$/.test(cleanName)) {
+    throw new Error("Nama tabel tidak valid: " + cleanName);
+  }
+  let sheet = spreadsheet.getSheetByName(cleanName);
   if (!sheet) {
-    sheet = spreadsheet.insertSheet(tableName);
+    sheet = spreadsheet.insertSheet(cleanName);
     sheet.getRange(1, 1, 1, STANDARD_HEADERS.length).setValues([STANDARD_HEADERS]);
     sheet.setFrozenRows(1);
   }

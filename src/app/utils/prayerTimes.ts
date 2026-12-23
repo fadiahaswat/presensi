@@ -30,9 +30,15 @@ export function calcPrayerTimes(date: Date, lat = -7.807631, lon = 110.350905, t
   const toD = (r: number) => (r * 180) / Math.PI;
   const fix = (h: number) => ((h % 24) + 24) % 24;
 
-  const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
-  const jd = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d
-    + (m <= 2 ? -Math.floor((y+1)/100)+Math.floor((y+1)/400)+1 : -Math.floor(y/100)+Math.floor(y/400)+1) - 1524.5;
+  let y = date.getFullYear(), m = date.getMonth() + 1;
+  const d = date.getDate();
+  if (m <= 2) {
+    y -= 1;
+    m += 12;
+  }
+  const A = Math.floor(y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const jd = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
 
   const D  = jd - 2451545.0;
   const g  = toR((357.529 + 0.98560028 * D) % 360);
@@ -57,9 +63,10 @@ export function calcPrayerTimes(date: Date, lat = -7.807631, lon = 110.350905, t
 
   const fmt = (h: number) => {
     if (isNaN(h)) return "--:--";
-    const hh = Math.floor(fix(h)) % 24;
-    const mm = Math.round((fix(h) % 1) * 60);
-    return `${String(hh).padStart(2,"0")}:${String(mm % 60).padStart(2,"0")}`;
+    const totalMinutes = Math.round(fix(h) * 60);
+    const hh = Math.floor(totalMinutes / 60) % 24;
+    const mm = totalMinutes % 60;
+    return `${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}`;
   };
 
   const subuhRaw = transit - ha(-18) + 2 / 60; // Muhammadiyah -18° + 2m ihtiyat
@@ -115,9 +122,11 @@ export function getPresensiTimeWindow(
     : PRESENSI_CLOSE_HOURS_MAGHRIB;
 
   const fmtHour = (h: number): string => {
-    const hour = Math.floor(h);
-    const min = Math.round((h - hour) * 60);
-    return `${String(hour).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+    const normalized = ((h % 24) + 24) % 24;
+    const totalMinutes = Math.round(normalized * 60);
+    const hour = Math.floor(totalMinutes / 60) % 24;
+    const min = totalMinutes % 60;
+    return `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
   };
 
   return {

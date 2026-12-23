@@ -58,15 +58,31 @@ export async function init(): Promise<void> {
     };
 
     request.onupgradeneeded = (event) => {
-      const database = (event.target as IDBOpenDBRequest).result;
+      const req = event.target as IDBOpenDBRequest;
+      const database = req.result;
+      const tx = req.transaction;
 
-      // Photos store - keep existing data, add new indexes
+      // Photos store - keep existing data, add any missing indexes from older versions
+      let store: IDBObjectStore | null = null;
       if (!database.objectStoreNames.contains(STORE_NAME)) {
-        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
-        store.createIndex('timestamp', 'timestamp', { unique: false });
-        store.createIndex('lastAccessed', 'lastAccessed', { unique: false });
-        store.createIndex('size', 'size', { unique: false });
-        store.createIndex('contentHash', 'contentHash', { unique: false }); // For deduplication
+        store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      } else if (tx) {
+        store = tx.objectStore(STORE_NAME);
+      }
+
+      if (store) {
+        if (!store.indexNames.contains('timestamp')) {
+          store.createIndex('timestamp', 'timestamp', { unique: false });
+        }
+        if (!store.indexNames.contains('lastAccessed')) {
+          store.createIndex('lastAccessed', 'lastAccessed', { unique: false });
+        }
+        if (!store.indexNames.contains('size')) {
+          store.createIndex('size', 'size', { unique: false });
+        }
+        if (!store.indexNames.contains('contentHash')) {
+          store.createIndex('contentHash', 'contentHash', { unique: false });
+        }
       }
 
       // Meta store for cache stats

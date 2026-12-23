@@ -1,15 +1,14 @@
-import { LogbookStorage, isLogbookTaskCompleted } from "../components/JurnalLogbookModal";
+import { format } from "date-fns";
+import { LogbookStorage, isLogbookTaskCompleted } from "./logbookUtils";
 import { KegiatanRecord } from "../components/KegiatanAsramaModal";
 import { MutabaahStorage } from "../components/MutabaahYaumiyahModal";
 import { calculate6PilarScores } from "./pilarMusyrifUtils";
 
-function isTruthyFlag(val: any): boolean {
-  if (val === true || val === 1) return true;
-  if (typeof val === "string") {
-    const s = val.trim().toLowerCase();
-    return s === "true" || s === "1" || s === "yes" || s === "ya" || s === "hadir";
-  }
-  return false;
+function escapeCsvCell(value: string | number | undefined | null): string {
+  const raw = value == null ? "" : String(value);
+  // Neutralize CSV formula injection (Excel/Sheets)
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 interface Musyrif {
@@ -28,6 +27,7 @@ interface AttendanceRecord {
   musyrifId: string;
   date: string;
   subuh?: "hadir" | "sakit" | "izin" | "alfa";
+  ashar?: "hadir" | "sakit" | "izin" | "alfa";
   maghrib?: "hadir" | "sakit" | "izin" | "alfa";
 }
 
@@ -148,11 +148,11 @@ export function exportComprehensiveReportCSV({
 
     return [
       idx + 1,
-      `"${m.name.replace(/"/g, '""')}"`,
-      `"${m.asrama}"`,
-      `"${m.kamar}"`,
-      `"${m.kelas}"`,
-      `"${(m.pamong || '').replace(/"/g, '""')}"`,
+      escapeCsvCell(m.name),
+      escapeCsvCell(m.asrama),
+      escapeCsvCell(m.kamar),
+      escapeCsvCell(m.kelas),
+      escapeCsvCell(m.pamong || ""),
       subuhHadir,
       subuhIzin,
       subuhSakit,
@@ -174,7 +174,7 @@ export function exportComprehensiveReportCSV({
       pilarScores.kebersihanScore,
       pilarScores.kedisiplinanScore,
       pilarScores.totalScore,
-      `"${predikat}"`,
+      escapeCsvCell(predikat),
     ].join(",");
   });
 
@@ -188,4 +188,5 @@ export function exportComprehensiveReportCSV({
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

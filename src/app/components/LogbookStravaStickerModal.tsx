@@ -10,7 +10,7 @@ import syamsaPrimaryLogo from "../../assets/branding/Primary Logo.webp";
 import stravaLogo from "../../assets/Strava_Logo.svg.webp";
 import { modalBackdropVariants, modalContentVariants, triggerHaptic } from "../utils/animations";
 import { appAlert } from "../utils/customDialog";
-import { JurnalLogbookEntry, LOGBOOK_TASKS, getLogbookTasksForDate } from "./JurnalLogbookModal";
+import { JurnalLogbookEntry, LOGBOOK_TASKS, getLogbookTasksForDate } from "../utils/logbookUtils";
 
 interface LogbookStravaStickerModalProps {
   onClose: () => void;

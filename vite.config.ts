@@ -55,7 +55,7 @@ function versionGeneratorPlugin() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     host: true,
     port: 5175,
@@ -83,7 +83,7 @@ export default defineConfig({
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
   esbuild: {
-    drop: process.env.NODE_ENV === 'production' ? ['console', 'debugger'] : [],
+    drop: mode === 'production' ? ['console', 'debugger'] : [],
   },
   build: {
     chunkSizeWarningLimit: 1500,
@@ -115,4 +115,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

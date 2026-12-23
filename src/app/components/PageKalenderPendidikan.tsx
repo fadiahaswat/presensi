@@ -352,7 +352,7 @@ export const PageKalenderPendidikan: React.FC<PageKalenderPendidikanProps> = ({
             <div className="w-9 h-9 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0 bg-[#0C81E4] text-white shadow-sky-600/25">
               <CalendarIcon className="w-5 h-5"/>
             </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h1 className="text-base sm:text-lg font-bold text-slate-800 leading-tight truncate">
                   Kalender Pendidikan
                 </h1>
@@ -377,57 +377,61 @@ export const PageKalenderPendidikan: React.FC<PageKalenderPendidikanProps> = ({
         </div>
 
         {/* Integrated Segmented Tabs Navigation */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none bg-slate-50/80 p-1.5 rounded-2xl border border-slate-100/80">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 bg-slate-50/80 p-1.5 rounded-2xl border border-slate-100/80">
           <button
             type="button"
             onClick={() => setActiveTab("kalender")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
               activeTab === "kalender"
                 ? "bg-white text-[#0C4E8C] shadow-xs ring-1 ring-slate-200/80 font-black"
                 : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
             }`}
           >
-            <CalendarIcon className="w-3.5 h-3.5" />
-            <span>Kalender Bulanan</span>
+            <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Kalender</span>
+            <span className="hidden sm:inline">Kalender Bulanan</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("perpulangan")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
               activeTab === "perpulangan"
                 ? "bg-white text-[#0C4E8C] shadow-xs ring-1 ring-slate-200/80 font-black"
                 : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
             }`}
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Jadwal Perpulangan ({jadwalList.length})</span>
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Perpulangan ({jadwalList.length})</span>
+            <span className="hidden sm:inline">Jadwal Perpulangan ({jadwalList.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("agenda")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
               activeTab === "agenda"
                 ? "bg-white text-[#0C4E8C] shadow-xs ring-1 ring-slate-200/80 font-black"
                 : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Agenda Madrasah ({agendaList.length})</span>
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Agenda ({agendaList.length})</span>
+            <span className="hidden sm:inline">Agenda Madrasah ({agendaList.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("maklumat")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
               activeTab === "maklumat"
                 ? "bg-white text-[#0C4E8C] shadow-xs ring-1 ring-slate-200/80 font-black"
                 : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
             }`}
           >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Maklumat & Ketentuan</span>
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Maklumat</span>
+            <span className="hidden sm:inline">Maklumat & Ketentuan</span>
           </button>
         </div>
       </div>
@@ -463,16 +467,16 @@ export const PageKalenderPendidikan: React.FC<PageKalenderPendidikanProps> = ({
                     <h2 className="text-base sm:text-lg font-bold text-slate-800 leading-tight truncate">
                       {activeMonthData.label}
                     </h2>
-                    <span className="bg-emerald-50 text-emerald-800 font-bold text-[10px] px-2 py-0.2 rounded-full border border-emerald-200 font-mono">
+                    <span className="bg-emerald-50 text-emerald-800 font-bold text-[10px] px-2 py-0.5 rounded-full border border-emerald-200 font-mono whitespace-nowrap">
                       Semester {activeMonthData.semester} ({activeMonthData.semester === 1 ? "Ganjil" : "Genap"})
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-400 font-medium mt-0.5">
-                    <span className="font-mono text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 font-medium mt-0.5">
+                    <span className="font-mono text-slate-500 whitespace-nowrap">
                       <strong>{activeMonthData.weeksEff}</strong> Minggu Efektif
                     </span>
-                    <span>·</span>
-                    <span className="font-mono text-slate-500">
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono text-slate-500 whitespace-nowrap">
                       <strong>{activeMonthData.daysEff}</strong> Hari Efektif
                     </span>
                   </div>

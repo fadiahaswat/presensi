@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { triggerHaptic } from "../utils/animations";
-import { LogbookStorage, getLogbookTasksForDate } from "./JurnalLogbookModal";
+import { LogbookStorage, getLogbookTasksForDate } from "../utils/logbookUtils";
 import { getMusyrifCallName } from "../utils/notificationUtils";
 import { googleSyncService } from "../utils/googleSyncService";
 import { appAlert, appConfirm } from "../utils/customDialog";
@@ -744,9 +744,21 @@ const CommentsModal = memo(({
   onSubmit: () => void;
   onClose: () => void;
   onLogin: () => void;
-}) => (
+}) => {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  return (
   <div className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4" onClick={onClose}>
     <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Komentar & Apresiasi"
       initial={{ y: "100%" }}
       animate={{ y: 0 }}
       exit={{ y: "100%" }}
@@ -764,6 +776,8 @@ const CommentsModal = memo(({
           </span>
         </div>
         <button 
+          type="button"
+          aria-label="Tutup panel komentar"
           onClick={onClose} 
           className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
         >
@@ -854,7 +868,8 @@ const CommentsModal = memo(({
       )}
     </motion.div>
   </div>
-));
+  );
+});
 
 // ============ MAIN COMPONENT ============
 
@@ -1181,12 +1196,12 @@ export const PageGaleriLogbook: React.FC<PageGaleriLogbookProps> = ({
           <h4 className="text-sm font-bold text-slate-800">Belum Ada Foto Logbook</h4>
         </div>
       ) : viewMode === "grid" ? (
-        /* GRID VIEW: Seamless edge-to-edge for photos */
-        <div className="h-[calc(100vh-120px)] bg-slate-950 -mx-4">
+        /* GRID VIEW: Clean edge-aligned photo grid without horizontal viewport bleed */
+        <div className="h-[calc(100vh-120px)] bg-slate-950 w-full rounded-2xl overflow-hidden">
           <VirtualizedGallery
             photos={galleryPhotos}
             columns={3}
-            gap={0}
+            gap={1}
             seamless={true}
             enableLightbox={true}
             onPhotoClick={handleGridPhotoClick}

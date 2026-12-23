@@ -160,6 +160,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setErrorMsg(`Akses Ditolak: Akun Google "${inputEmail}" tidak terdaftar dalam database Musyrif maupun Pengelola.`);
   }, [onLogin, onClose, authUsers, musyrifList, musyrifSource]);
 
+  const handleGoogleCredentialRef = useRef(handleGoogleCredential);
+  handleGoogleCredentialRef.current = handleGoogleCredential;
+
   // Initialize official Google Identity Services
   useEffect(() => {
     let active = true;
@@ -175,7 +178,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               if (response?.credential) {
                 const payload = parseJwt(response.credential);
                 if (payload?.email) {
-                  handleGoogleCredential(payload.email, payload.picture);
+                  handleGoogleCredentialRef.current(payload.email, payload.picture);
                 } else {
                   setErrorMsg("Gagal membaca profil akun Google.");
                 }
@@ -217,7 +220,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       active = false;
       clearInterval(timer);
     };
-  }, [handleGoogleCredential]);
+  }, []);
 
   return (
     <motion.div 

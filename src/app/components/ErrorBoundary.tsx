@@ -33,17 +33,20 @@ export class ErrorBoundary extends Component<Props, State> {
     window.location.reload();
   };
 
-  private handleResetStorage = () => {
+  private handleResetStorage = async () => {
     try {
-      localStorage.clear();
       sessionStorage.clear();
       if ('caches' in window) {
-        caches.keys().then(names => {
-          names.forEach(name => caches.delete(name));
-        }).catch(() => {});
+        const names = await caches.keys();
+        await Promise.all(names.map(name => caches.delete(name)));
       }
-      window.location.reload();
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(reg => reg.update().catch(() => {})));
+      }
     } catch {
+      // ignore cleanup errors and reload anyway
+    } finally {
       window.location.reload();
     }
   };

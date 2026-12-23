@@ -1,4 +1,4 @@
-const CACHE_NAME = 'presensi-muallimin-v6';
+const CACHE_NAME = 'presensi-muallimin-v7';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -14,13 +14,15 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
   }
   if (event.data === 'CLEAR_CACHES' || event.data.type === 'CLEAR_CACHES') {
-    caches.keys().then((names) => {
-      return Promise.all(names.map((name) => caches.delete(name)));
-    }).then(() => {
-      if (event.ports && event.ports[0]) {
-        event.ports[0].postMessage({ success: true });
-      }
-    });
+    event.waitUntil(
+      caches.keys()
+        .then((names) => Promise.all(names.map((name) => caches.delete(name))))
+        .then(() => {
+          if (event.ports && event.ports[0]) {
+            event.ports[0].postMessage({ success: true });
+          }
+        })
+    );
   }
 });
 
@@ -50,41 +52,24 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// External API hosts that should not be intercepted by service worker
-const EXTERNAL_API_HOSTS = [
-  'worldtimeapi.org',
-  'timeapi.io',
-  'google.com',
-  'googleapis.com',
-  'googleusercontent.com',
-  'script.google.com',
-  'script.googleusercontent.com',
-  'accounts.google.com',
-  'lh3.googleusercontent.com',
-  'syamsa.web.app',
-  'syamsa.firebaseapp.com',
-];
-
 // Check if request should bypass service worker caching
 function shouldBypassCache(request) {
   const url = new URL(request.url);
+  // Only cache same-origin requests; let external APIs/CDNs go directly to network
+  if (url.origin !== self.location.origin) {
+    return true;
+  }
   // Never cache version.json so update checks are always 100% fresh from server
   if (url.pathname.endsWith('/version.json')) {
     return true;
   }
-  // Bypass for same-origin navigation and assets
-  if (url.origin === self.location.origin) {
-    return false;
-  }
-  // Bypass for known external APIs
-  return EXTERNAL_API_HOSTS.some(host => url.hostname.includes(host));
+  return false;
 }
 
 // Fetch event: Network first with Cache fallback
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  // Bypass external API calls - let them go directly to network
   if (shouldBypassCache(event.request)) {
     return;
   }
@@ -92,22 +77,32 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && response.type === 'basic') {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
+            cache.put(event.request, responseToCache).catch(() => {});
           });
         }
         return response;
       })
-      .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
+      .catch(async () => {
+        const cachedResponse = await caches.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
+          const indexFallback =
+            (await caches.match('/index.html')) ||
+            (await caches.match('/')) ||
+            (await caches.match('/presensi/index.html'));
+          if (indexFallback) {
+            return indexFallback;
           }
-          if (event.request.headers.get('accept')?.includes('text/html')) {
-            return caches.match('/index.html') || caches.match('/presensi/index.html');
-          }
+        }
+        return new Response('Offline - sumber daya tidak tersedia di cache.', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
       })
   );
