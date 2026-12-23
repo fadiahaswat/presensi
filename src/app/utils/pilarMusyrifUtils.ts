@@ -1,4 +1,4 @@
-import { LogbookStorage, isLogbookTaskCompleted } from "../components/JurnalLogbookModal";
+import { LogbookStorage, isLogbookTaskCompleted } from "./logbookUtils";
 import { KegiatanRecord } from "../components/KegiatanAsramaModal";
 import { MutabaahStorage } from "../components/MutabaahYaumiyahModal";
 import { PengasuhanKhususRecord } from "../types/pengasuhanKhusus";

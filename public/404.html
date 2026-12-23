@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <title>Syamsa - Mengalihkan...</title>
+    <script>
+      // GitHub Pages SPA redirect: preserve path, query, and hash for client-side routing
+      (function () {
+        var l = window.location;
+        var path = l.pathname + l.search + l.hash;
+        try {
+          sessionStorage.setItem("syamsa_spa_redirect", path);
+        } catch (e) {}
+        l.replace(l.protocol + "//" + l.host + "/");
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

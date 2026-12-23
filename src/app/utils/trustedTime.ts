@@ -96,7 +96,13 @@ export async function syncServerTime(): Promise<TimeSyncState> {
       {
         name: "TimeAPI.io (WIB)",
         url: "https://timeapi.io/api/time/current/zone?timeZone=Asia%2FJakarta",
-        parse: (data: any) => new Date(data.dateTime).getTime(),
+        parse: (data: any) => {
+          const raw = String(data?.dateTime || "");
+          if (!raw) return NaN;
+          // TimeAPI.io returns local wall-clock time without offset (e.g. "2026-12-23T14:00:00.123")
+          const withTz = /(?:Z|[+-]\d{2}:\d{2})$/.test(raw) ? raw : `${raw}+07:00`;
+          return new Date(withTz).getTime();
+        },
         timeout: 4000,
       }
     ];
@@ -116,38 +122,18 @@ export async function syncServerTime(): Promise<TimeSyncState> {
         if (res.ok) {
           const data = await res.json();
           const serverTime = api.parse(data);
-          const endTime = Date.now();
-          const roundTrip = (endTime - startTime) / 2;
+          if (Number.isFinite(serverTime)) {
+            const endTime = Date.now();
+            const roundTrip = (endTime - startTime) / 2;
 
-          calculatedOffset = serverTime + roundTrip - endTime;
-          usedSource = api.name;
-          break;
+            calculatedOffset = serverTime + roundTrip - endTime;
+            usedSource = api.name;
+            break;
+          }
         }
       } catch {
         // Fallback jika API publik tidak terjangkau
       }
-    }
-  }
-
-  // Fallback ke HTTP Date Header jika API waktu di atas diblokir/offline
-  if (calculatedOffset === null) {
-    try {
-      const startTime = Date.now();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3000);
-
-      const res = await fetch(window.location.href, { method: "HEAD", cache: "no-store", signal: controller.signal });
-      clearTimeout(timeoutId);
-      const dateHeader = res.headers.get("Date");
-      if (dateHeader) {
-        const serverTime = new Date(dateHeader).getTime();
-        const endTime = Date.now();
-        const roundTrip = (endTime - startTime) / 2;
-        calculatedOffset = serverTime + roundTrip - endTime;
-        usedSource = "HTTP Server Header";
-      }
-    } catch {
-      // Offline fallback - use local device time
     }
   }
 

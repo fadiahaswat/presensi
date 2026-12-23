@@ -12,8 +12,7 @@
       <meta name="keywords" content="syamsa, presensi, manajemen musyrif, kehadiran santri, jurnal logbook, mutabaah, musyrif, madrasah muallimin, muallimin yogyakarta" />
       <meta name="author" content="Madrasah Mu'allimin Muhammadiyah Yogyakarta" />
       <meta name="robots" content="index, follow" />
-      <meta name="theme-color" content="#0C1F3D" />
-      <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+      <meta name="theme-color" content="#0C4E8C" />
       <meta name="referrer" content="strict-origin-when-cross-origin" />
 
       <!-- Canonical URL -->
@@ -66,7 +65,7 @@
           }
         },
         "screenshot": "https://syamsa.web.id/og-image.jpg",
-        "softwareVersion": "1.0",
+        "softwareVersion": "2.0",
         "genre": ["Education", "Student Management", "Attendance Tracking"]
       }
       </script>
@@ -112,14 +111,13 @@
       <meta name="mobile-web-app-capable" content="yes" />
       <meta name="apple-mobile-web-app-capable" content="yes" />
       <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-      <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-      <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-      <link rel="icon" type="image/png" sizes="32x32" href="./icon.png" />
-      <link rel="apple-touch-icon" href="./app-icon.png" />
-      <link rel="manifest" href="./manifest.webmanifest" />
+      <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+      <link rel="icon" type="image/png" href="/app-icon.png" />
+      <link rel="apple-touch-icon" href="/app-icon.png" />
+      <link rel="manifest" href="/manifest.webmanifest" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-      <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+      <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
       <style>
         html {
           min-height: 100%;
@@ -151,6 +149,18 @@
           border-width: 0;
         }
       </style>
+      <script>
+        // Restore deep-link path saved by public/404.html on GitHub Pages
+        (function () {
+          try {
+            var redirect = sessionStorage.getItem('syamsa_spa_redirect');
+            if (redirect && redirect.startsWith('/')) {
+              sessionStorage.removeItem('syamsa_spa_redirect');
+              window.history.replaceState(null, '', redirect);
+            }
+          } catch (e) {}
+        })();
+      </script>
       <script src="https://accounts.google.com/gsi/client" async defer></script>
       <script>
         if ('serviceWorker' in navigator) {

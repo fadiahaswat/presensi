@@ -344,7 +344,7 @@ export function printRekapSolatKoordinatorPDF({
           <td class="text-center font-bold val-pct">${r.pct}%</td>
           <td class="text-center">
             <span class="badge" style="${badgeStyle}">
-              ${r.statusLabel}
+              ${escapeHtml(r.statusLabel)}
             </span>
           </td>
         </tr>
@@ -375,7 +375,7 @@ export function printRekapSolatKoordinatorPDF({
           <div class="meta-left">
             <h1 class="report-title">REKAPITULASI EVALUASI PRESENSI SALAT MUSYRIF</h1>
             <p class="report-subtitle">
-              Wilayah: <b>${campus.campusName.toUpperCase()}</b> · Periode: <b>${periodLabel.toUpperCase()}</b>
+              Wilayah: <b>${escapeHtml(campus.campusName.toUpperCase())}</b> · Periode: <b>${escapeHtml(periodLabel.toUpperCase())}</b>
             </p>
           </div>
           <div class="meta-right">
@@ -387,7 +387,7 @@ export function printRekapSolatKoordinatorPDF({
           </div>
         </div>
 
-        <!-- TABEL DATA PRESISI 1 HALAMAN -->
+        <!-- TABEL DATA PRESISI -->
         <div class="table-wrapper">
           <table class="data-table">
             <thead>
@@ -422,14 +422,14 @@ export function printRekapSolatKoordinatorPDF({
             <span class="legend-item"><span class="legend-dot green"></span> ≥85% Mumtaz (${campus.mumtazCount}) · 75-84% Jayyid Jiddan (${campus.jayyidJiddanCount})</span>
             <span class="legend-item"><span class="legend-dot yellow"></span> 60-74% Jayyid (${campus.jayyidCount}) · 50-59% Maqbul (${campus.maqbulCount})</span>
             <span class="legend-item"><span class="legend-dot red"></span> &lt;50% Naqish (${campus.naqishCount})</span>
-            <span class="print-time">Dicetak: ${printTimestamp} WIB</span>
+            <span class="print-time">Dicetak: ${escapeHtml(printTimestamp)} WIB</span>
           </div>
 
           <div class="signature-box">
-            <p class="sig-city">Yogyakarta, ${currentDateFormatted}</p>
+            <p class="sig-city">Yogyakarta, ${escapeHtml(currentDateFormatted)}</p>
             <p class="sig-title">Koordinator Musyrif,</p>
             <div class="sig-space"></div>
-            <p class="sig-name">${koordinatorName}</p>
+            <p class="sig-name">${escapeHtml(koordinatorName)}</p>
             <p class="sig-nip">NBM. 1.296.360</p>
           </div>
         </div>
@@ -450,7 +450,7 @@ export function printRekapSolatKoordinatorPDF({
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <title>Rekap Presensi Salat Musyrif - ${periodLabel}</title>
+  <title>Rekap Presensi Salat Musyrif - ${escapeHtml(periodLabel)}</title>
   <style>
     * {
       box-sizing: border-box;
@@ -475,14 +475,12 @@ export function printRekapSolatKoordinatorPDF({
 
     .page-container {
       width: 100%;
-      height: 284mm; /* Tepat 1 lembar A4 (297mm - margin 12mm) */
-      max-height: 284mm;
+      min-height: 284mm;
       page-break-after: always;
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      overflow: hidden;
       padding: 0;
     }
 
@@ -575,7 +573,6 @@ export function printRekapSolatKoordinatorPDF({
     /* TABLE DESIGN - Didesain khusus agar 40 baris pas 1 halaman */
     .table-wrapper {
       flex: 1;
-      overflow: hidden;
     }
     .data-table {
       width: 100%;

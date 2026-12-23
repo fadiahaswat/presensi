@@ -10,7 +10,7 @@ import { triggerHaptic } from "../utils/animations";
 import { appAlert, appConfirm } from "../utils/customDialog";
 import { canManageKegiatanAsrama, getPamongAssignedAsramas, hasFullAccess } from "../utils/roleAccessUtils";
 import { AgendaRapatRecord, PREDEFINED_AGENDA_VENUES, AGENDA_CATEGORIES } from "../types/agendaRapat";
-import type { LogbookStorage } from "./JurnalLogbookModal";
+import type { LogbookStorage } from "../utils/logbookUtils";
 
 interface Musyrif {
   id: string;

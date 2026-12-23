@@ -8,41 +8,47 @@ function getKey(): string {
   return STORAGE_ENCRYPTION_KEY;
 }
 
-function stringToHex(str: string): string {
-  return Array.from(str)
-    .map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
-    .join("");
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function hexToString(hex: string): string {
-  const bytes: number[] = [];
+function hexToBytes(hex: string): Uint8Array {
+  if (!hex || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+    throw new Error("Invalid hex payload");
+  }
+  const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < hex.length; i += 2) {
-    bytes.push(parseInt(hex.substr(i, 2), 16));
+    bytes[i / 2] = parseInt(hex.slice(i, i + 2), 16);
   }
-  return String.fromCharCode(...bytes);
+  return bytes;
 }
 
-function xorEncrypt(text: string, key: string): string {
-  let result = "";
-  for (let i = 0; i < text.length; i++) {
-    result += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+function xorBytes(data: Uint8Array, keyBytes: Uint8Array): Uint8Array {
+  const out = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) {
+    out[i] = data[i] ^ keyBytes[i % keyBytes.length];
   }
-  return result;
+  return out;
 }
 
-// Encrypt data before storing in LocalStorage
+// Encrypt data before storing in LocalStorage (UTF-8 safe for emojis, Arabic, and special characters)
 export function encryptData(data: string): string {
-  const key = getKey();
-  const encrypted = xorEncrypt(data, key);
-  return stringToHex(encrypted);
+  const enc = new TextEncoder();
+  const keyBytes = enc.encode(getKey());
+  const dataBytes = enc.encode(data);
+  const encrypted = xorBytes(dataBytes, keyBytes);
+  return bytesToHex(encrypted);
 }
 
 // Decrypt data from LocalStorage
 export function decryptData(encryptedData: string): string {
   try {
-    const key = getKey();
-    const hexDecoded = hexToString(encryptedData);
-    return xorEncrypt(hexDecoded, key);
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+    const keyBytes = enc.encode(getKey());
+    const encryptedBytes = hexToBytes(encryptedData);
+    const decryptedBytes = xorBytes(encryptedBytes, keyBytes);
+    return dec.decode(decryptedBytes);
   } catch {
     console.error("Decryption failed - data may be corrupted or tampered");
     return "";

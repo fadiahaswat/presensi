@@ -107,9 +107,7 @@ const compressionCache = new Map<string, string>();
 const cacheAccessOrder: string[] = [];
 
 function getCacheKey(file: File, maxDim: number, quality: number): string {
-  // Use file size + maxDim + quality as stable cache key
-  // File size is more stable than lastModified (which can change on copy)
-  return `file_${file.size}_${maxDim}_${quality}`;
+  return `file_${file.name}_${file.size}_${file.lastModified}_${maxDim}_${quality}`;
 }
 
 /**
@@ -137,7 +135,8 @@ export async function compressImage(
   initialMaxDim = INITIAL_MAX_DIM,
   initialQuality = INITIAL_QUALITY
 ): Promise<string> {
-  let maxDim = options?.maxDim ?? initialMaxDim;
+  const baseMaxDim = options?.maxDim ?? initialMaxDim;
+  let maxDim = baseMaxDim;
   const quality = options?.quality ?? initialQuality;
 
   // Check cache first (for repeated files)
@@ -159,7 +158,7 @@ export async function compressImage(
     // Progressive compression with early termination
     let resultDataUrl = "";
 
-    // Strategy: Start with original dimensions, reduce quality first, then dimensions
+    // Strategy: Start with original dimensions, reduce quality and dimensions progressively
     for (let attempt = 0; attempt < 10; attempt++) {
       let targetWidth = origWidth;
       let targetHeight = origHeight;
@@ -204,13 +203,7 @@ export async function compressImage(
 
       // Progressive dimension reduction for next attempt
       const dimFactor = DIM_REDUCTION_FACTORS[Math.min(attempt + 1, DIM_REDUCTION_FACTORS.length - 1)];
-      const newMaxDim = Math.max(160, Math.round(maxDim * dimFactor));
-
-      // Update for next iteration (via closure)
-      if (attempt === 0) {
-        // First attempt failed, reduce dimensions
-        maxDim = newMaxDim;
-      }
+      maxDim = Math.max(160, Math.round(baseMaxDim * dimFactor));
     }
 
     // Fallback: Return smallest possible valid result

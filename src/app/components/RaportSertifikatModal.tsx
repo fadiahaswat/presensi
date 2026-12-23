@@ -10,7 +10,7 @@ import mualliminLogo from "../muallimin-logo.png";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { modalBackdropVariants, modalContentVariants, triggerHaptic } from "../utils/animations";
-import { LogbookStorage, isLogbookTaskCompleted } from "./JurnalLogbookModal";
+import { LogbookStorage, isLogbookTaskCompleted } from "../utils/logbookUtils";
 import { KegiatanRecord } from "./KegiatanAsramaModal";
 import { MutabaahStorage } from "./MutabaahYaumiyahModal";
 import { PengasuhanKhususRecord } from "../types/pengasuhanKhusus";

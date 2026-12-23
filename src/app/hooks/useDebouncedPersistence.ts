@@ -162,12 +162,23 @@ function attemptStorageCleanup(protectKey?: string): boolean {
       } catch {}
     }
 
-    // 2. Look for any orphaned/obsolete keys in localStorage
+    // 2. Look for any orphaned/obsolete keys in localStorage (NEVER delete active sync queues or current versioned stores!)
     if (!removedAny) {
       const keysToExamine: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k !== protectKey && !k.endsWith("_v5") && !k.endsWith("_v10") && !k.startsWith("presensi_auth_user")) {
+        if (
+          k &&
+          k !== protectKey &&
+          !k.endsWith("_v5") &&
+          !k.endsWith("_v7") &&
+          !k.endsWith("_v10") &&
+          !k.startsWith("presensi_auth_user") &&
+          !k.startsWith("presensi_sync_") &&
+          !k.startsWith("presensi_photo_outbox_") &&
+          !k.startsWith("presensi_santri_change_requests") &&
+          !k.startsWith("presensi_agenda_rapat")
+        ) {
           keysToExamine.push(k);
         }
       }
@@ -190,6 +201,8 @@ function attemptStorageCleanup(protectKey?: string): boolean {
   }
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
  * Hook for debounced localStorage persistence with change detection
  */
@@ -201,62 +214,63 @@ export function useDebouncedPersistence<T>(
   const previousDataRef = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cleanupAttemptedRef = useRef<Set<string>>(new Set());
+  const latestDataRef = useRef<T>(data);
+  const hasPendingWriteRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    // Sanitize data (extract large base64 images to IndexedDB and store photo: refs)
-    const cleanData = sanitizeForStorage(data, key);
+  latestDataRef.current = data;
+
+  const persistNow = () => {
+    if (!hasPendingWriteRef.current) return;
+    hasPendingWriteRef.current = false;
+
+    const cleanData = sanitizeForStorage(latestDataRef.current, key);
     const serialized = JSON.stringify(cleanData);
 
-    // Skip if data hasn't changed (reference equality)
     if (serialized === previousDataRef.current) {
       return;
     }
 
-    // Clear existing timer
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
+    try {
+      localStorage.setItem(key, serialized);
+      previousDataRef.current = serialized;
+      cleanupAttemptedRef.current.delete(key);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+        console.warn(`[useDebouncedPersistence] localStorage quota exceeded for key: ${key}`);
 
-    // Set new timer
-    timerRef.current = setTimeout(() => {
-      try {
-        localStorage.setItem(key, serialized);
-        previousDataRef.current = serialized;
-        // Reset cleanup flag when save succeeds
-        cleanupAttemptedRef.current.delete(key);
-      } catch (error) {
-        // Handle quota exceeded or other errors
-        if (error instanceof DOMException && error.name === 'QuotaExceededError') {
-          console.warn(`[useDebouncedPersistence] localStorage quota exceeded for key: ${key}`);
+        if (!cleanupAttemptedRef.current.has(key)) {
+          cleanupAttemptedRef.current.add(key);
+          const cleaned = attemptStorageCleanup(key);
 
-          // Only attempt cleanup once per key per session
-          if (!cleanupAttemptedRef.current.has(key)) {
-            cleanupAttemptedRef.current.add(key);
-            const cleaned = attemptStorageCleanup(key);
-
-            if (cleaned) {
-              // Retry save after cleanup
-              try {
-                localStorage.setItem(key, serialized);
-                previousDataRef.current = serialized;
-                console.log(`[useDebouncedPersistence] Save succeeded after cleanup for ${key}`);
-                return;
-              } catch (retryError) {
-                console.warn(`[useDebouncedPersistence] Save still failed after cleanup for ${key}`);
-              }
+          if (cleaned) {
+            try {
+              localStorage.setItem(key, serialized);
+              previousDataRef.current = serialized;
+              console.log(`[useDebouncedPersistence] Save succeeded after cleanup for ${key}`);
+              return;
+            } catch {
+              console.warn(`[useDebouncedPersistence] Save still failed after cleanup for ${key}`);
             }
           }
+        }
 
-          // If still failing, try pruning older records for large date-keyed maps
-          try {
-            if (cleanData && typeof cleanData === 'object' && !Array.isArray(cleanData)) {
-              const pruned: any = {};
+        // Only prune if data is genuinely a nested map keyed by YYYY-MM-DD dates (e.g., logbook/mutabaah)
+        try {
+          if (cleanData && typeof cleanData === 'object' && !Array.isArray(cleanData)) {
+            const entries = Object.entries(cleanData as Record<string, any>);
+            const hasDateNestedShape = entries.some(([, val]) =>
+              val && typeof val === 'object' && !Array.isArray(val) &&
+              Object.keys(val).some((subK) => ISO_DATE_RE.test(subK))
+            );
+
+            if (hasDateNestedShape) {
+              const pruned: Record<string, Record<string, any>> = {};
               const cutoffDate = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-              for (const [topK, val] of Object.entries(cleanData as any)) {
+              for (const [topK, val] of entries) {
                 if (val && typeof val === 'object' && !Array.isArray(val)) {
                   pruned[topK] = {};
-                  for (const [subK, subVal] of Object.entries(val as any)) {
-                    if (subK >= cutoffDate) {
+                  for (const [subK, subVal] of Object.entries(val)) {
+                    if (!ISO_DATE_RE.test(subK) || subK >= cutoffDate) {
                       pruned[topK][subK] = subVal;
                     }
                   }
@@ -268,23 +282,51 @@ export function useDebouncedPersistence<T>(
               console.log(`[useDebouncedPersistence] Save succeeded with pruned recent window for ${key}`);
               return;
             }
-          } catch (_) {}
+          }
+        } catch (_) {}
 
-          // If cleanup didn't work or was already attempted, show warning but don't crash
-          console.warn(`[useDebouncedPersistence] Unable to save ${key} - storage quota exceeded`);
-        } else {
-          console.warn(`[useDebouncedPersistence] Failed to save ${key}:`, error);
-        }
+        console.warn(`[useDebouncedPersistence] Unable to save ${key} - storage quota exceeded`);
+      } else {
+        console.warn(`[useDebouncedPersistence] Failed to save ${key}:`, error);
       }
+    }
+  };
+
+  useEffect(() => {
+    hasPendingWriteRef.current = true;
+
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
+
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      persistNow();
     }, debounceMs);
 
-    // Cleanup on unmount or data change
     return () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
     };
   }, [key, data, debounceMs]);
+
+  // Flush any pending debounced write before page unload / backgrounding
+  useEffect(() => {
+    const flushOnHide = () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      persistNow();
+    };
+    window.addEventListener("pagehide", flushOnHide);
+    return () => {
+      window.removeEventListener("pagehide", flushOnHide);
+      flushOnHide();
+    };
+  }, [key]);
 }
 
 /**

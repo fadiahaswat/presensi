@@ -6,6 +6,8 @@
 
 import { SantriIzinRecord, JenisIzinSantri, StatusApprovalSantri, StatusPKM } from "../types/izinSantri";
 import { ALL_SANTRI_DATA } from "../data/santriData";
+import { SYAMSA_API_SECRET } from "../config/envConfig";
+import { generateHmacSha256 } from "./cryptoUtils";
 
 export const IZIN_SEDAYU_GAS_URL = "https://script.google.com/macros/s/AKfycbxDargFr4lg3KqDkXZRHGzHvpEUgAZsGKgMKiuyFAlXz0l0MwsOUhXyA7dbbYuiscEe/exec";
 export const STORAGE_KEY_SANTRI_IZIN = "presensi_santri_izin_v5";
@@ -78,16 +80,16 @@ async function fetchWithRetry(
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (attempt > 0) {
+      const delay = Math.round(RETRY_BASE_DELAY * Math.pow(2, attempt - 1) + Math.random() * 250);
+      console.log(`[IzinSync] ${operation} - retry ${attempt + 1}/${maxAttempts} in ${delay}ms...`);
+      await sleep(delay);
+    }
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      if (attempt > 0) {
-        const delay = Math.round(RETRY_BASE_DELAY * Math.pow(2, attempt - 1) + Math.random() * 250);
-        console.log(`[IzinSync] ${operation} - retry ${attempt + 1}/${maxAttempts} in ${delay}ms...`);
-        await sleep(delay);
-      }
-
       const response = await fetch(url, {
         ...options,
         signal: controller.signal
@@ -349,21 +351,33 @@ export async function fetchIzinSedayuFromCloud(): Promise<SantriIzinRecord[]> {
 
     const json = await res.json();
     if (json && json.data && Array.isArray(json.data)) {
-      const mapped = json.data
-        .filter((r: any) => !r.is_deleted)
+      const deletedKeys = new Set<string>();
+      const activeRaw: any[] = [];
+      for (const r of json.data) {
+        if (r && (r.is_deleted === true || r.is_deleted === "TRUE")) {
+          if (r.id) deletedKeys.add(String(r.id));
+          if (r.nomorSurat) deletedKeys.add(String(r.nomorSurat));
+        } else {
+          activeRaw.push(r);
+        }
+      }
+
+      const mapped = activeRaw
         .map((r: any) => mapIzinSedayuToRecord(r))
         .filter((x: SantriIzinRecord) => Boolean(x.namaSantri && x.namaSantri.trim() !== ""));
 
-      if (mapped.length > 0) {
+      if (mapped.length > 0 || deletedKeys.size > 0) {
         let mergedList = mapped;
 
-        // CRITICAL FIX: If delta query, merge with existing cached records rather than overwriting
+        // CRITICAL FIX: If delta query, merge with existing cached records & remove remote deletes
         if (lastFetch) {
           const existingCached = getCachedRecords();
           const map = new Map<string, SantriIzinRecord>();
           for (const item of existingCached) {
             const key = item.id || item.nomorSurat;
-            if (key) map.set(key, item);
+            if (key && !deletedKeys.has(key) && !(item.nomorSurat && deletedKeys.has(item.nomorSurat))) {
+              map.set(key, item);
+            }
           }
           for (const item of mapped) {
             const key = item.id || item.nomorSurat;
@@ -374,9 +388,9 @@ export async function fetchIzinSedayuFromCloud(): Promise<SantriIzinRecord[]> {
 
         try {
           localStorage.setItem(STORAGE_KEY_SANTRI_IZIN, JSON.stringify(mergedList));
-          const timestamp = json.meta?.lastModified || new Date().toISOString();
+          const timestamp = json.serverTime || json.meta?.lastModified || new Date().toISOString();
           localStorage.setItem(STORAGE_KEY_LAST_FETCH, String(timestamp));
-          console.log(`[IzinSync] fetchIzinSedayu - success, ${mergedList.length} total records cached (${mapped.length} updated)`);
+          console.log(`[IzinSync] fetchIzinSedayu - success, ${mergedList.length} total records cached (${mapped.length} updated, ${deletedKeys.size} deleted)`);
         } catch (_) {}
         return mergedList;
       }
@@ -387,17 +401,31 @@ export async function fetchIzinSedayuFromCloud(): Promise<SantriIzinRecord[]> {
   return getCachedRecords();
 }
 
+async function buildSignedBatchUpsertPayload(table: string, records: any[]): Promise<string> {
+  const action = "batch_upsert";
+  const clientTimestamp = Date.now();
+  const payloadObj: Record<string, any> = {
+    action,
+    table,
+    records,
+    clientTimestamp,
+  };
+  const signMessage = `${action}:${table}:${clientTimestamp}:${JSON.stringify(records)}`;
+  const signature = await generateHmacSha256(signMessage, SYAMSA_API_SECRET);
+  if (signature) {
+    payloadObj.signature = signature;
+  }
+  return JSON.stringify(payloadObj);
+}
+
 export async function createIzinSedayuInCloud(rec: SantriIzinRecord): Promise<boolean> {
+  const body = await buildSignedBatchUpsertPayload("SantriIzin", [rec]);
   const res = await fetchWithRetry(
     IZIN_SEDAYU_GAS_URL,
     {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "batch_upsert",
-        table: "SantriIzin",
-        records: [rec]
-      }),
+      body,
       redirect: "follow"
     },
     'createIzin'
@@ -430,28 +458,44 @@ export async function updateIzinSedayuStatusInCloud(
       targetRecord = Array.isArray(parsed) ? parsed.find((x: any) => x.id === idIzin || x.nomorSurat === idIzin) : null;
     }
 
+    const mappedApproval: StatusApprovalSantri =
+      status === "APPROVED" || status === "RETURNED" || status === "CHECKED_OUT"
+        ? "approved"
+        : status === "REJECTED"
+        ? "rejected"
+        : "pending_musyrif";
+    const mappedPKM: StatusPKM =
+      status === "CHECKED_OUT"
+        ? "di_luar"
+        : status === "RETURNED"
+        ? "kembali_tepat_waktu"
+        : "menunggu_keluar";
+
     const payloadRecord = targetRecord ? {
       ...targetRecord,
-      statusApproval: (status === "APPROVED" || status === "RETURNED" || status === "CHECKED_OUT") ? "approved" : status === "REJECTED" ? "rejected" : "pending_musyrif",
-      statusPKM: status === "CHECKED_OUT" ? "di_luar" : status === "RETURNED" ? "kembali_tepat_waktu" : "menunggu_keluar",
+      status,
+      statusApproval: mappedApproval,
+      statusPKM: mappedPKM,
       disetujuiOleh: pemberiIzin || targetRecord.disetujuiOleh,
+      catatanPenolakan: catatan || targetRecord.catatanPenolakan,
       updatedAt: new Date().toISOString()
     } : {
       id: idIzin,
-      statusApproval: status === "APPROVED" ? "approved" : "rejected",
+      status,
+      statusApproval: mappedApproval,
+      statusPKM: mappedPKM,
+      ...(pemberiIzin ? { disetujuiOleh: pemberiIzin } : {}),
+      ...(catatan ? { catatanPenolakan: catatan } : {}),
       updatedAt: new Date().toISOString()
     };
 
+    const body = await buildSignedBatchUpsertPayload("SantriIzin", [payloadRecord]);
     const res = await fetchWithRetry(
       IZIN_SEDAYU_GAS_URL,
       {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "batch_upsert",
-          table: "SantriIzin",
-          records: [payloadRecord]
-        }),
+        body,
         redirect: "follow"
       },
       'updateStatus'

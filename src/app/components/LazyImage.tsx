@@ -314,19 +314,23 @@ export const LazyImage = memo(function LazyImage({
     onError?.('Unknown image format');
   }, [useCache, cacheId, onLoadStart, onLoadComplete, onError, isValidPhoto, recordId, photoField, tableName]);
 
-  // Synchronize when src changes - PRIORITIZE local cached Base64 when recordId exists
+  // Synchronize when src changes - PRIORITIZE local cached Base64 / Drive URL when recordId exists
   useEffect(() => {
-    // If recordId is provided, check if local device has the full offline Base64 photo first!
+    let cancelled = false;
+
+    // If recordId is provided, check if local device has the full offline Base64 or cached Drive photo first!
     if (recordId && photoField) {
       googleSyncService.getRecordPhoto(recordId, photoField, src || null, tableName)
         .then((resolved) => {
-          if (resolved && isValidPhoto(resolved) && (resolved.startsWith('data:') || resolved.startsWith('blob:'))) {
-            setResolvedPhoto(resolved);
-            setState({ loaded: true, error: false, currentSrc: resolved });
+          if (cancelled) return;
+          if (resolved && isValidPhoto(resolved)) {
+            const formattedResolved = formatDriveImageUrl(resolved);
+            setResolvedPhoto(formattedResolved);
+            setState({ loaded: true, error: false, currentSrc: formattedResolved });
             return;
           }
 
-          // If no local Base64, fallback to direct src
+          // If no local cached photo, fallback to direct src
           if (src && isValidPhoto(src)) {
             const formatted = formatDriveImageUrl(src);
             setState({
@@ -342,6 +346,7 @@ export const LazyImage = memo(function LazyImage({
           }
         })
         .catch(() => {
+          if (cancelled) return;
           if (src && isValidPhoto(src)) {
             const formatted = formatDriveImageUrl(src);
             setState({ loaded: true, error: false, currentSrc: formatted });
@@ -352,7 +357,9 @@ export const LazyImage = memo(function LazyImage({
             setResolvedPhoto(null);
           }
         });
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (src && isValidPhoto(src)) {

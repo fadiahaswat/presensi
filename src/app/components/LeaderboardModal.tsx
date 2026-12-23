@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { 
   X, Trophy, Crown, Award, 
   Sparkles, Medal, BookOpen, Calendar,
@@ -8,7 +8,7 @@ import {
 import { motion } from "motion/react";
 import { format, addMonths, subMonths } from "date-fns";
 import { id } from "date-fns/locale";
-import { LogbookStorage, isLogbookTaskCompleted } from "./JurnalLogbookModal";
+import { LogbookStorage, isLogbookTaskCompleted } from "../utils/logbookUtils";
 import { KegiatanRecord } from "./KegiatanAsramaModal";
 import { MutabaahStorage } from "./MutabaahYaumiyahModal";
 import { PengasuhanKhususRecord } from "../types/pengasuhanKhusus";
@@ -75,6 +75,15 @@ export function LeaderboardModal({
   const [selectedAsrama, setSelectedAsrama] = useState<string>("all");
   const [selectedPillar, setSelectedPillar] = useState<PilarId>("all");
   const [selectedDetailMusyrif, setSelectedDetailMusyrif] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (!selectedDetailMusyrif) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedDetailMusyrif(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedDetailMusyrif]);
 
   // Discover all months present across all data sources
   const availableMonths = useMemo(() => {
@@ -342,7 +351,7 @@ export function LeaderboardModal({
       </div>
 
       {/* 6 Pilar KPI Aggregate Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {/* 1. Asuh */}
         <div className="bg-rose-50/60 border border-rose-200/80 rounded-xl p-2 flex items-center justify-between gap-1.5 shadow-2xs">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -541,7 +550,7 @@ export function LeaderboardModal({
 
       {/* Rest Leaderboard List */}
       <div className="space-y-2 pb-6">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 px-1">
           <h4 className="text-xs font-bold text-slate-700">
             Daftar Peringkat Musyrif • {getMonthLabel(selectedMonth)}
           </h4>
@@ -588,6 +597,9 @@ export function LeaderboardModal({
           onClick={() => setSelectedDetailMusyrif(null)}
         >
           <div 
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Rincian 6 Pilar ${selectedDetailMusyrif.name}`}
             className="bg-white w-full max-w-sm rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100/80 animate-in zoom-in-95 duration-200 space-y-4"
             onClick={e => e.stopPropagation()}
           >
@@ -598,6 +610,7 @@ export function LeaderboardModal({
               </div>
               <button 
                 type="button" 
+                aria-label="Tutup rincian"
                 onClick={() => setSelectedDetailMusyrif(null)}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-all"
               >

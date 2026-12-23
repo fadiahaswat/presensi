@@ -43,10 +43,24 @@ export const LiveCameraCaptureModal: React.FC<LiveCameraCaptureModalProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedSourceType, setSelectedSourceType] = useState<"camera" | "gallery">("camera");
 
+  const streamRef = useRef<MediaStream | null>(null);
+  const cameraSessionRef = useRef<number>(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputCameraRef = useRef<HTMLInputElement | null>(null);
   const fileInputGalleryRef = useRef<HTMLInputElement | null>(null);
+
+  const stopCamera = () => {
+    cameraSessionRef.current += 1;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setStream(null);
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
 
   // Inisialisasi Kamera saat modal dibuka
   useEffect(() => {
@@ -74,6 +88,7 @@ export const LiveCameraCaptureModal: React.FC<LiveCameraCaptureModalProps> = ({
 
   const startCamera = async () => {
     stopCamera();
+    const sessionId = cameraSessionRef.current;
     setCameraError(null);
 
     try {
@@ -91,6 +106,14 @@ export const LiveCameraCaptureModal: React.FC<LiveCameraCaptureModalProps> = ({
       };
 
       const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+      // If modal closed or camera restarted while getUserMedia was pending, stop tracks immediately
+      if (sessionId !== cameraSessionRef.current) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        return;
+      }
+
+      streamRef.current = mediaStream;
       setStream(mediaStream);
 
       if (videoRef.current) {
@@ -98,22 +121,13 @@ export const LiveCameraCaptureModal: React.FC<LiveCameraCaptureModalProps> = ({
         videoRef.current.play().catch(e => console.error("Error playing video:", e));
       }
     } catch (err: any) {
+      if (sessionId !== cameraSessionRef.current) return;
       console.warn("Camera start failed, offering native capture fallback:", err);
       setCameraError(
         err.name === "NotAllowedError" || err.name === "PermissionDeniedError"
           ? "Izin akses kamera belum diberikan. Izinkan akses kamera atau gunakan pengambilan kamera bawaan sistem."
           : "Gagal menghubungkan kamera langsung. Silakan gunakan tombol ambil foto bawaan di bawah."
       );
-    }
-  };
-
-  const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-      setStream(null);
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
     }
   };
 
@@ -227,13 +241,27 @@ export const LiveCameraCaptureModal: React.FC<LiveCameraCaptureModalProps> = ({
     setIsProcessing(true);
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      setIsProcessing(false);
+      setCameraError("Gagal membaca file foto dari kamera. Silakan coba lagi.");
+    };
     reader.onload = (event) => {
       const img = new Image();
-      img.onload = async () => {
-        const result = await compressPhotoSource(img, img.width, img.height, "camera");
-        setCapturedPreview(result.dataUrl);
-        setSelectedSourceType("camera");
+      img.onerror = () => {
         setIsProcessing(false);
+        setCameraError("Format gambar tidak valid atau rusak.");
+      };
+      img.onload = async () => {
+        try {
+          const result = await compressPhotoSource(img, img.width, img.height, "camera");
+          setCapturedPreview(result.dataUrl);
+          setSelectedSourceType("camera");
+        } catch (err) {
+          console.error("Native camera compress error:", err);
+          setCameraError("Gagal memproses foto kamera.");
+        } finally {
+          setIsProcessing(false);
+        }
       };
       img.src = event.target?.result as string;
     };
@@ -250,13 +278,27 @@ export const LiveCameraCaptureModal: React.FC<LiveCameraCaptureModalProps> = ({
     setIsProcessing(true);
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      setIsProcessing(false);
+      setCameraError("Gagal membaca file dari galeri. Silakan coba lagi.");
+    };
     reader.onload = (event) => {
       const img = new Image();
-      img.onload = async () => {
-        const result = await compressPhotoSource(img, img.width, img.height, "gallery");
-        setCapturedPreview(result.dataUrl);
-        setSelectedSourceType("gallery");
+      img.onerror = () => {
         setIsProcessing(false);
+        setCameraError("Format gambar galeri tidak valid atau rusak.");
+      };
+      img.onload = async () => {
+        try {
+          const result = await compressPhotoSource(img, img.width, img.height, "gallery");
+          setCapturedPreview(result.dataUrl);
+          setSelectedSourceType("gallery");
+        } catch (err) {
+          console.error("Gallery upload compress error:", err);
+          setCameraError("Gagal memproses foto dari galeri.");
+        } finally {
+          setIsProcessing(false);
+        }
       };
       img.src = event.target?.result as string;
     };

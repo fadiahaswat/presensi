@@ -5,7 +5,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { format, parseISO } from "date-fns";
 import { id } from "date-fns/locale";
-import { LogbookStorage, JurnalLogbookEntry } from "./JurnalLogbookModal";
+import { LogbookStorage, JurnalLogbookEntry } from "../utils/logbookUtils";
 import { googleSyncService } from "../utils/googleSyncService";
 import { appAlert, appConfirm } from "../utils/customDialog";
 import { getMusyrifCallName } from "../utils/notificationUtils";

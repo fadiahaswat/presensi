@@ -85,7 +85,8 @@ export function detectPresensiAnomalies(
 
   seenEntries.forEach((recs, key) => {
     if (recs.length > 1) {
-      const [mId, dt] = key.split("_");
+      const mId = String(recs[0]?.musyrifId || "");
+      const dt = String(recs[0]?.date || "");
       const mInfo = musyrifMap.get(mId) || { name: mId, asrama: "-", campus: "sparman" };
       if (options?.campusFilter && options.campusFilter !== "all" && mInfo.campus !== options.campusFilter) {
         return;

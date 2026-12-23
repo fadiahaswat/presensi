@@ -28,7 +28,7 @@ import { getReadNotificationMap, buildSystemNotificationItems } from "./utils/no
 import { SantriIzinRecord } from "./types/izinSantri";
 import { AlarmNotificationManager } from "./components/AlarmNotificationManager";
 import type { KegiatanRecord } from "./components/KegiatanAsramaModal";
-import { type LogbookStorage, type JurnalLogbookEntry, EMPTY_LOGBOOK, isLogbookTaskCompleted } from "./components/JurnalLogbookModal";
+import { type LogbookStorage, type JurnalLogbookEntry, EMPTY_LOGBOOK, isLogbookTaskCompleted } from "./utils/logbookUtils";
 import type { MutabaahStorage, MutabaahEntry } from "./components/MutabaahYaumiyahModal";
 import type { SantriSakitRecord } from "./components/SantriSakitModal";
 import type { PengasuhanKhususRecord } from "./types/pengasuhanKhusus";
@@ -657,6 +657,14 @@ function exportPDF(records: AttendanceRecord[], month: Date, asramaFilter: strin
   const sourceList = musyrifListAll && musyrifListAll.length > 0 ? musyrifListAll : MUSYRIF_LIST;
   const list = (asramaFilter === "Semua" ? sourceList : sourceList.filter(m => m.asrama === asramaFilter)).filter(isFieldMusyrif);
 
+  const esc = (s: unknown) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+
   const rows = list.map((m,i) => {
     const rs = records.filter(r => r.musyrifId === m.id && r.date.startsWith(mk));
     let sh = 0, ss = 0, si = 0, sa = 0;
@@ -684,10 +692,10 @@ function exportPDF(records: AttendanceRecord[], month: Date, asramaFilter: strin
       else if (maghribSt === "alfa") ma++;
     });
     const pct = days.length ? Math.round(((sh+ah+mh)/(days.length*3))*100) : 0;
-    return `<tr><td>${i+1}</td><td><b>${m.name}</b></td><td>${m.kelas}</td><td>${m.pamong||"-"}</td><td>${m.phone||"-"}</td><td style="color:#16a34a">${sh}</td><td style="color:#d97706">${ss}</td><td style="color:#2563eb">${si}</td><td style="color:#dc2626">${sa}</td><td style="color:#16a34a">${ah}</td><td style="color:#d97706">${as}</td><td style="color:#2563eb">${ai}</td><td style="color:#dc2626">${aa}</td><td style="color:#16a34a">${mh}</td><td style="color:#d97706">${ms}</td><td style="color:#2563eb">${mi}</td><td style="color:#dc2626">${ma}</td><td><b>${pct}%</b></td></tr>`;
+    return `<tr><td>${i+1}</td><td><b>${esc(m.name)}</b></td><td>${esc(m.kelas)}</td><td>${esc(m.pamong||"-")}</td><td>${esc(m.phone||"-")}</td><td style="color:#16a34a">${sh}</td><td style="color:#d97706">${ss}</td><td style="color:#2563eb">${si}</td><td style="color:#dc2626">${sa}</td><td style="color:#16a34a">${ah}</td><td style="color:#d97706">${as}</td><td style="color:#2563eb">${ai}</td><td style="color:#dc2626">${aa}</td><td style="color:#16a34a">${mh}</td><td style="color:#d97706">${ms}</td><td style="color:#2563eb">${mi}</td><td style="color:#dc2626">${ma}</td><td><b>${pct}%</b></td></tr>`;
   }).join("");
 
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rekap Presensi ${format(month,"MMMM yyyy",{locale:id})}</title>
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rekap Presensi ${esc(format(month,"MMMM yyyy",{locale:id}))}</title>
   <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;padding:2cm;color:#111;font-size:11px}
   h1{font-size:18px;font-weight:700;color:#065f46;margin-bottom:4px}.sub{color:#64748b;font-size:12px;margin-bottom:20px}
   table{width:100%;border-collapse:collapse;margin-top:12px}
@@ -696,10 +704,10 @@ function exportPDF(records: AttendanceRecord[], month: Date, asramaFilter: strin
   .foot{margin-top:16px;font-size:9px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:8px}
   @media print{@page{size:A4 landscape;margin:1.5cm}}</style></head><body>
   <h1>Rekap Presensi Musyrif</h1>
-  <p class="sub">${format(month,"MMMM yyyy",{locale:id})} · ${asramaFilter} · ${days.length} hari · ${list.length} musyrif</p>
+  <p class="sub">${esc(format(month,"MMMM yyyy",{locale:id}))} · ${esc(asramaFilter)} · ${days.length} hari · ${list.length} musyrif</p>
   <table><thead><tr><th>#</th><th>Nama</th><th>Kelas</th><th>Pamong</th><th>No. WA</th><th>Sub.H</th><th>Sub.S</th><th>Sub.I</th><th>Sub.A</th><th>Ash.H</th><th>Ash.S</th><th>Ash.I</th><th>Ash.A</th><th>Mag.H</th><th>Mag.S</th><th>Mag.I</th><th>Mag.A</th><th>%</th></tr></thead>
   <tbody>${rows}</tbody></table>
-  <p class="foot">Dicetak: ${format(new Date(),"d MMMM yyyy, HH:mm")} · Sistem Presensi Musyrif</p></body></html>`;
+  <p class="foot">Dicetak: ${esc(format(new Date(),"d MMMM yyyy, HH:mm"))} · Sistem Presensi Musyrif</p></body></html>`;
 
   const w = window.open("","_blank");
   if (!w) return;
@@ -2672,7 +2680,10 @@ function PageDashboard({
                           pct === 100 ? "bg-emerald-500" : pct > 0 ? "bg-amber-500" : "bg-slate-300"
                         }`}/>
                         <div className="min-w-0">
-                          <p className="font-bold text-xs sm:text-sm text-slate-800 leading-tight truncate">{a}</p>
+                          <p className="font-bold text-xs sm:text-sm text-slate-800 leading-tight truncate">
+                            <span className="sm:hidden">{a.replace(/^Asrama Sedayu Gedung\s+/i, "Sedayu Gd. ")}</span>
+                            <span className="hidden sm:inline">{a}</span>
+                          </p>
                           <p className="text-[10px] text-slate-400 font-mono mt-0.5 leading-none">{ins.length} musyrif</p>
                         </div>
                       </div>
@@ -8165,6 +8176,9 @@ export default function App() {
     }
   });
 
+  const authUserRef = useRef<AuthUser | null>(authUser);
+  authUserRef.current = authUser;
+
   const [records, setRecords] = useState<AttendanceRecord[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_RECORDS);
@@ -8241,7 +8255,7 @@ export default function App() {
       try { localStorage.setItem(STORAGE_KEY_AGENDA_RAPAT, JSON.stringify(updated)); } catch {}
       return updated;
     });
-    googleSyncService.enqueue("agenda_rapat", { id: agendaId, _deleted: true });
+    googleSyncService.enqueue("agenda_rapat", { id: agendaId }, "delete");
   }, []);
 
   // State for Jurnal Logbook Harian Musyrif (Dimulai Serentak 18 Agustus 2026)
@@ -8450,13 +8464,109 @@ export default function App() {
     };
   }, []);
 
-  const [page, setPage] = useState<Page>("dashboard");
+  const PATH_TO_PAGE: Record<string, Page> = {
+    "/": "dashboard",
+    "/dashboard": "dashboard",
+    "/presensi-subuh": "subuh",
+    "/presensi-ashar": "ashar",
+    "/presensi-maghrib": "maghrib",
+    "/rekap": "rekap",
+    "/riwayat": "riwayat",
+    "/ibadah": "ibadah",
+    "/logbook": "logbook",
+    "/galeri-logbook": "galeri-logbook",
+    "/mutabaah": "mutabaah",
+    "/santri-sakit": "santri-sakit",
+    "/pembinaan": "pembinaan",
+    "/izin": "izin",
+    "/izin-santri": "izin-santri",
+    "/kegiatan": "kegiatan",
+    "/leaderboard": "leaderboard",
+    "/raport": "raport",
+    "/musyrif-manager": "musyrif-manager",
+    "/pamong-manager": "pamong-manager",
+    "/rekap-solat-koordinator": "rekap-solat-koordinator",
+    "/kalender-hijriah": "kalender-hijriah",
+    "/kalender-pendidikan": "kalender-pendidikan",
+    "/data-santri": "data-santri",
+    "/peta-santri": "peta-santri",
+    "/notifikasi": "notifikasi",
+    "/tentang": "about-syamsa",
+    "/about-syamsa": "about-syamsa",
+  };
+
+  const PAGE_TO_PATH: Record<Page, string> = {
+    "dashboard": "/",
+    "subuh": "/presensi-subuh",
+    "ashar": "/presensi-ashar",
+    "maghrib": "/presensi-maghrib",
+    "rekap": "/rekap",
+    "riwayat": "/riwayat",
+    "ibadah": "/ibadah",
+    "logbook": "/logbook",
+    "galeri-logbook": "/galeri-logbook",
+    "mutabaah": "/mutabaah",
+    "santri-sakit": "/santri-sakit",
+    "pembinaan": "/pembinaan",
+    "izin": "/izin",
+    "izin-santri": "/izin-santri",
+    "kegiatan": "/kegiatan",
+    "leaderboard": "/leaderboard",
+    "raport": "/raport",
+    "musyrif-manager": "/musyrif-manager",
+    "pamong-manager": "/pamong-manager",
+    "rekap-solat-koordinator": "/rekap-solat-koordinator",
+    "kalender-hijriah": "/kalender-hijriah",
+    "kalender-pendidikan": "/kalender-pendidikan",
+    "data-santri": "/data-santri",
+    "peta-santri": "/peta-santri",
+    "notifikasi": "/notifikasi",
+    "about-syamsa": "/tentang",
+  };
+
+  const resolvePageFromLocation = (): Page => {
+    if (typeof window === "undefined") return "dashboard";
+    const normalized = window.location.pathname.replace(/^\/presensi(?=\/|$)/, "").replace(/\/+$/, "") || "/";
+    return PATH_TO_PAGE[normalized] || "dashboard";
+  };
+
+  const [page, setPage] = useState<Page>(() => resolvePageFromLocation());
+  const isHandlingPopStateRef = useRef(false);
+
+  // Sync URL pathname with current page and handle browser Back/Forward buttons
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (isHandlingPopStateRef.current) {
+      isHandlingPopStateRef.current = false;
+      return;
+    }
+    const basePrefix = window.location.pathname.startsWith("/presensi/") || window.location.pathname === "/presensi" ? "/presensi" : "";
+    const targetPath = `${basePrefix}${PAGE_TO_PATH[page] || "/"}`;
+    const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+    const normalizedTarget = targetPath.replace(/\/+$/, "") || "/";
+    if (currentPath !== normalizedTarget) {
+      try {
+        window.history.pushState({ page }, "", targetPath);
+      } catch {}
+    }
+  }, [page]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      isHandlingPopStateRef.current = true;
+      setPage(resolvePageFromLocation());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   const [targetAsramaForPresensi, setTargetAsramaForPresensi] = useState<string | null>(null);
   const [selectedMusyrifId, setSelectedMusyrifId] = useState<string | null>(null);
   const [showLogin, setShowLogin] = useState(false);
   const [now, setNow] = useState(() => getTrustedDate());
   const [timeSyncState, setTimeSyncState] = useState<TimeSyncState | null>(null);
-  const [toast, setToast] = useState<{ message: string; type?: "success" | "info" | "error" } | null>(null);
+  const [toast, setToast] = useState<{ message: string; type?: "success" | "info" | "warning" | "error" } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [galleryViewMode, setGalleryViewMode] = useState<"feed" | "grid">("feed");
 
   const canDeletePhoto = Boolean(
@@ -8505,13 +8615,14 @@ export default function App() {
 
   // Clear target asrama when navigating away from presensi pages
   useEffect(() => {
-    if (page !== "subuh" && page !== "maghrib") {
+    if (page !== "subuh" && page !== "ashar" && page !== "maghrib") {
       setTargetAsramaForPresensi(null);
     }
   }, [page]);
 
-  // Prayer Calculation for Alarm and Global Widgets
-  const rootPrayerTimes = useMemo(() => calcPrayerTimes(now, -7.807631, 110.350905, 7), [now]);
+  // Prayer Calculation for Alarm and Global Widgets (memoized by calendar day, not every second)
+  const rootDateKey = format(now, "yyyy-MM-dd");
+  const rootPrayerTimes = useMemo(() => calcPrayerTimes(now, -7.807631, 110.350905, 7), [rootDateKey]);
   const rootNowH = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
   const rootActiveIdx = [...rootPrayerTimes].reduce((best, p, i) => p.raw <= rootNowH ? i : best, -1);
   const nextPrayer = rootPrayerTimes[(rootActiveIdx + 1) % rootPrayerTimes.length];
@@ -8574,11 +8685,21 @@ export default function App() {
     return unsub;
   }, []);
 
-  const showToast = useCallback((message: string, type: "success" | "info" | "error" = "success") => {
+  const showToast = useCallback((message: string, type: "success" | "info" | "warning" | "error" = "success") => {
     setToast({ message, type });
-    setTimeout(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
       setToast(null);
+      toastTimerRef.current = null;
     }, 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   // Save records to local working cache with debounce to avoid blocking UI main thread
@@ -8892,9 +9013,10 @@ export default function App() {
           setMusyrifList(sanitizeMusyrifList(cloudRecords));
         } else if (tbl === "authusers" && Array.isArray(cloudRecords) && cloudRecords.length > 0) {
           setAuthUsers(cloudRecords);
-          // Cascade picture to current authUser from cloud sync
-          if (authUser) {
-            const myCloudAuth = cloudRecords.find((u: any) => u.id === authUser.id || (u.email && authUser.email && u.email.toLowerCase() === authUser.email.toLowerCase()));
+          // Cascade picture to current authUser from cloud sync (via ref to avoid stale closure)
+          const currentAuthUser = authUserRef.current;
+          if (currentAuthUser) {
+            const myCloudAuth = cloudRecords.find((u: any) => u.id === currentAuthUser.id || (u.email && currentAuthUser.email && u.email.toLowerCase() === currentAuthUser.email.toLowerCase()));
             if (myCloudAuth?.picture) {
               setAuthUser(prev => prev ? { ...prev, picture: myCloudAuth.picture } : prev);
               // Also update localStorage
@@ -9174,6 +9296,7 @@ export default function App() {
           return sanitizeMusyrifList(Array.from(map.values()));
         });
       } else if (tbl === "authusers") {
+        let updatedUsersSnapshot: AuthUser[] = [];
         setAuthUsers(prev => {
           const map = new Map<string, AuthUser>();
           prev.forEach(u => map.set(u.id, u));
@@ -9181,26 +9304,30 @@ export default function App() {
             if (cr.is_deleted) map.delete(cr.id);
             else map.set(cr.id, { ...(map.get(cr.id) || {}), ...cr });
           });
-          const updatedUsers = Array.from(map.values());
-          // Cascade picture to current authUser
-          if (authUser) {
-            const myCloudAuth = updatedUsers.find(u => u.id === authUser.id || (u.email && authUser.email && u.email.toLowerCase() === authUser.email.toLowerCase()));
+          updatedUsersSnapshot = Array.from(map.values());
+          return updatedUsersSnapshot;
+        });
+
+        // Perform cascading updates cleanly outside the state updater using live authUserRef
+        setTimeout(() => {
+          const currentAuthUser = authUserRef.current;
+          if (currentAuthUser) {
+            const myCloudAuth = cloudRecords.find((u: any) => !u.is_deleted && (u.id === currentAuthUser.id || (u.email && currentAuthUser.email && u.email.toLowerCase() === currentAuthUser.email.toLowerCase())));
             if (myCloudAuth?.picture) {
               setAuthUser(prev => prev ? { ...prev, picture: myCloudAuth.picture } : prev);
             }
           }
-          const pamongs = updatedUsers.filter(u => u.role === "pamong");
+          const pamongs = cloudRecords.filter((u: any) => !u.is_deleted && u.role === "pamong");
           if (pamongs.length > 0) {
             setMusyrifList(mPrev => sanitizeMusyrifList(mPrev.map(m => {
-              const matchingPamong = pamongs.find(p => p.asrama === m.asrama);
+              const matchingPamong = pamongs.find((p: any) => p.asrama === m.asrama);
               if (matchingPamong && m.role !== "pamong" && m.role !== "koordinator_musyrif") {
                 return { ...m, pamong: matchingPamong.name };
               }
               return m;
             })));
           }
-          return updatedUsers;
-        });
+        }, 0);
       } else if (tbl === "logbook") {
         setLogbookData(prev => {
           const next = { ...prev };
@@ -9381,11 +9508,10 @@ export default function App() {
           // Stagger sync: flush queue first, then fetch cloud data after
           try {
             // Step 1: Flush pending items (fast, local-first)
-            googleSyncService.flushQueue();
+            await googleSyncService.flushQueue();
 
-            // Step 2: Wait a bit, then fetch cloud data
-            await new Promise(resolve => setTimeout(resolve, 500));
-            googleSyncService.fetchAllFromCloud();
+            // Step 2: Fetch cloud data
+            await googleSyncService.fetchAllFromCloud();
           } catch (_) {}
         }
       } finally {
@@ -9400,10 +9526,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Timer untuk update jam (tidak perlu sync di sini)
+    // Update root clock every 15s (live per-second countdowns run locally inside Dashboard/Banner/Countdown cards)
     const t = setInterval(() => {
       setNow(getTrustedDate());
-    }, 1000);
+    }, 15000);
 
     // Sync service sekarang handle polling sendiri dengan adaptive interval
     // Tidak perlu interval polling tambahan di sini
@@ -9435,26 +9561,19 @@ export default function App() {
 
     // Auto-update Musyrif Profile with Google Picture so it appears for all other musyrif
     if (u.picture) {
-      let matchedMusyrif: Musyrif | undefined;
-      setMusyrifList(prev => {
-        const updated = prev.map(m => {
-          if (m.id === u.musyrifId || m.id === u.id || (m.email && u.email && m.email.toLowerCase() === u.email.toLowerCase())) {
-            const upM = { ...m, picture: u.picture, avatar: u.picture };
-            matchedMusyrif = upM;
-            return upM;
-          }
-          return m;
+      const targetMusyrif = musyrifList.find(m =>
+        m.id === u.musyrifId || m.id === u.id || (m.email && u.email && m.email.toLowerCase() === u.email.toLowerCase())
+      );
+      if (targetMusyrif) {
+        const upM = { ...targetMusyrif, picture: u.picture, avatar: u.picture };
+        setMusyrifList(prev => {
+          const updated = prev.map(m => (m.id === targetMusyrif.id ? upM : m));
+          try {
+            localStorage.setItem(STORAGE_KEY_MUSYRIF, JSON.stringify(updated));
+          } catch {}
+          return updated;
         });
-        try {
-          localStorage.setItem("syamsa_musyrif_list_v4", JSON.stringify(updated));
-        } catch {}
-        return updated;
-      });
-
-      if (matchedMusyrif) {
-        setTimeout(() => {
-          googleSyncService.enqueue("Musyrif", matchedMusyrif, "upsert", true);
-        }, 0);
+        googleSyncService.enqueue("Musyrif", upM, "upsert", true);
       }
 
       // Sync picture to AuthUsers table for cross-device sync
@@ -9849,9 +9968,9 @@ export default function App() {
     }
 
     if (date === today && !isSuper) {
-      const now = new Date();
-      const curH = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
-      const window = getPresensiTimeWindow(prayer, now);
+      const trustedNow = getTrustedDate();
+      const curH = trustedNow.getHours() + trustedNow.getMinutes() / 60 + trustedNow.getSeconds() / 3600;
+      const window = getPresensiTimeWindow(prayer, trustedNow);
       if (curH < window.openTime) {
         const pLabel = prayer === "subuh" ? "Subuh" : prayer === "ashar" ? "Ashar" : "Maghrib";
         showToast?.(`Presensi ${pLabel} baru dibuka mulai pukul ${window.openDisplay} WIB.`, "error");
@@ -9881,8 +10000,9 @@ export default function App() {
         const copy = { ...r };
         delete copy[prayer];
         delete copy[nk];
-        // Schedule enqueue outside render cycle
-        setTimeout(() => googleSyncService.enqueue("Records", { ...copy, id: `${mid}_${date}` }, "upsert"), 0);
+        // Explicitly send null for cleared slot/note so cloud delta merge clears them across devices
+        const cloudPayload = { ...copy, id: `${mid}_${date}`, [prayer]: null, [nk]: null };
+        setTimeout(() => googleSyncService.enqueue("Records", cloudPayload, "upsert"), 0);
         return copy;
       }
       return r;
@@ -10455,7 +10575,7 @@ export default function App() {
           };
 
           // Push update status ke Database Presensi via unified googleSyncService
-          googleSyncService.enqueue("SantriIzin", updated, "upsert", true);
+          setTimeout(() => googleSyncService.enqueue("SantriIzin", updated, "upsert", true), 0);
           return updated;
         }
         return item;
@@ -10469,8 +10589,9 @@ export default function App() {
   };
 
   const handlePKMTap = (id: string, type: "keluar" | "kembali", petugasName: string) => {
-    const now = new Date();
-    const nowIso = now.toISOString();
+    const trustedNow = getTrustedDate();
+    const nowIso = trustedNow.toISOString();
+    let toastPayload: { message: string; type: "success" | "info" | "warning" } | null = null;
 
     setSantriIzinList(prev => {
       const next = prev.map(item => {
@@ -10485,11 +10606,11 @@ export default function App() {
               petugasPKMKeluar: petugasName,
               updatedAt: nowIso
             };
-            googleSyncService.enqueue("SantriIzin", updated, "upsert", true);
-            showToast(`Check-Out gerbang: ${item.namaSantri} tercatat KELUAR`, "info");
+            setTimeout(() => googleSyncService.enqueue("SantriIzin", updated, "upsert", true), 0);
+            toastPayload = { message: `Check-Out gerbang: ${item.namaSantri} tercatat KELUAR`, type: "info" };
           } else {
             const batasKembali = new Date(`${item.tglKembaliRencana}T${item.jamKembaliRencana}:00`);
-            const isLate = now > batasKembali;
+            const isLate = trustedNow > batasKembali;
             const statusPKM = isLate ? "terlambat" : "kembali_tepat_waktu";
             updated = {
               ...item,
@@ -10499,13 +10620,13 @@ export default function App() {
               petugasPKMKembali: petugasName,
               updatedAt: nowIso
             };
-            googleSyncService.enqueue("SantriIzin", updated, "upsert", true);
-            showToast(
-              isLate 
-                ? `Check-In gerbang: ${item.namaSantri} tercatat KEMBALI (TERLAMBAT)` 
+            setTimeout(() => googleSyncService.enqueue("SantriIzin", updated, "upsert", true), 0);
+            toastPayload = {
+              message: isLate
+                ? `Check-In gerbang: ${item.namaSantri} tercatat KEMBALI (TERLAMBAT)`
                 : `Check-In gerbang: ${item.namaSantri} tercatat KEMBALI TEPAT WAKTU`,
-              isLate ? "warning" : "success"
-            );
+              type: isLate ? "warning" : "success"
+            };
           }
           return updated;
         }
@@ -10515,6 +10636,12 @@ export default function App() {
       try { localStorage.setItem(STORAGE_KEY_SANTRI_IZIN, JSON.stringify(next)); } catch {}
       return next;
     });
+
+    setTimeout(() => {
+      if (toastPayload) {
+        showToast(toastPayload.message, toastPayload.type);
+      }
+    }, 0);
   };
 
   const handleUpdateSantriIzin = (updatedRecord: SantriIzinRecord) => {
@@ -10585,7 +10712,8 @@ export default function App() {
     };
   }, []);
 
-  // Notification count calculation for Header Bell badge
+  // Notification count calculation for Header Bell badge (memoized by minute, not every tick)
+  const notifMinuteKey = format(now, "yyyy-MM-dd HH:mm");
   const notificationBadgeCount = useMemo(() => {
     if (!authUser) return 0;
     const allNotifs = buildSystemNotificationItems({
@@ -10605,7 +10733,7 @@ export default function App() {
     return allNotifs.filter(n => !readMap[n.id]).length;
   }, [
     authUser, musyrifList, recordsMap, santriSakitList, santriIzinList, santriRequests,
-    izinList, kegiatanRecords, logbookData, mutabaahData, now, notifReadVersion
+    izinList, kegiatanRecords, logbookData, mutabaahData, notifMinuteKey, notifReadVersion
   ]);
 
   const pendingIzinCount = izinList.filter(i => i.status === "pending").length;
@@ -10622,6 +10750,12 @@ export default function App() {
   const isDragging = useRef(false);
   const REFRESH_THRESHOLD = 75;
 
+  const hasOpenModal = Boolean(
+    showLogin || showIzin || showAlarm || showKegiatan || showMutabaah ||
+    showSantriSakit || showPengasuhanKhusus || showLeaderboard || showRaport ||
+    showMusyrifManager || showRekapSolatKoordinator || showPamongManager || showCloudSync
+  );
+
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     // Refresh server-synchronized clock & anti-spoofing
@@ -10630,7 +10764,7 @@ export default function App() {
 
     // Flush pending queue then force full re-fetch from Sheet (Single Source of Truth)
     await googleSyncService.flushQueue();
-    await googleSyncService.fetchAllFromCloud();
+    await googleSyncService.fetchAllFromCloud(true);
 
     // Simulated network sync delay for smooth microinteraction
     await new Promise(res => setTimeout(res, 600));
@@ -10645,6 +10779,7 @@ export default function App() {
   }, [showToast]);
 
   const onTouchStart = (e: React.TouchEvent) => {
+    if (hasOpenModal) return;
     if (window.scrollY <= 0 && !isRefreshing) {
       touchStartY.current = e.touches[0].clientY;
       isDragging.current = true;
@@ -10686,7 +10821,7 @@ export default function App() {
 
   return (
     <div 
-      className={`min-h-screen ${page === "galeri-logbook" ? "bg-white" : "bg-[#F4F8FF]"} text-slate-800 flex flex-col font-sans selection:bg-sky-500 selection:text-white relative overflow-x-hidden`} 
+      className={`min-h-screen ${page === "galeri-logbook" ? "bg-white" : "bg-[#F4F8FF]"} text-slate-800 flex flex-col font-sans selection:bg-sky-500 selection:text-white relative overflow-x-clip`} 
       style={{fontFamily:"'Plus Jakarta Sans',sans-serif"}}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
@@ -10739,19 +10874,44 @@ export default function App() {
       <AnimatePresence>
         {toast && (
           <motion.div 
+            role="status"
+            aria-live="polite"
             variants={toastVariants}
             initial="initial"
             animate="animate"
             exit="exit"
             className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-xl border flex items-center gap-2.5 max-w-[90vw] sm:max-w-sm w-auto backdrop-blur-md"
             style={{
-              backgroundColor: toast.type === "error" ? "rgba(254, 242, 242, 0.95)" : toast.type === "info" ? "rgba(240, 249, 255, 0.95)" : "rgba(240, 248, 255, 0.95)",
-              borderColor: toast.type === "error" ? "#fecaca" : toast.type === "info" ? "#bae6fd" : "#bfdbfe",
-              color: toast.type === "error" ? "#991b1b" : toast.type === "info" ? "#0369a1" : "#0c4e8c"
+              backgroundColor:
+                toast.type === "error"
+                  ? "rgba(254, 242, 242, 0.95)"
+                  : toast.type === "warning"
+                  ? "rgba(255, 251, 235, 0.95)"
+                  : toast.type === "info"
+                  ? "rgba(240, 249, 255, 0.95)"
+                  : "rgba(240, 248, 255, 0.95)",
+              borderColor:
+                toast.type === "error"
+                  ? "#fecaca"
+                  : toast.type === "warning"
+                  ? "#fde68a"
+                  : toast.type === "info"
+                  ? "#bae6fd"
+                  : "#bfdbfe",
+              color:
+                toast.type === "error"
+                  ? "#991b1b"
+                  : toast.type === "warning"
+                  ? "#92400e"
+                  : toast.type === "info"
+                  ? "#0369a1"
+                  : "#0c4e8c"
             }}
           >
             {toast.type === "error" ? (
               <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
+            ) : toast.type === "warning" ? (
+              <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0" />
             ) : toast.type === "info" ? (
               <Info className="w-4 h-4 text-sky-600 flex-shrink-0" />
             ) : (
@@ -10767,8 +10927,10 @@ export default function App() {
         <div className={`${page === "galeri-logbook" ? "max-w-lg" : "max-w-2xl"} mx-auto px-4 flex items-center justify-between gap-3`}>
 
           {/* Pure Logo SYAMSA Primary - Aligned with Hero Card */}
-          <div 
-            className="cursor-pointer select-none flex items-center active:scale-95 transition-transform" 
+          <button
+            type="button"
+            aria-label={page === "about-syamsa" ? "Kembali ke Dasbor" : "Tentang Syamsa"}
+            className="cursor-pointer select-none flex items-center active:scale-95 transition-transform bg-transparent border-0 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg"
             onClick={() => {
               triggerHaptic("medium");
               if (page === "about-syamsa") {
@@ -10784,7 +10946,7 @@ export default function App() {
               alt="Logo syamsa" 
               className="h-8 sm:h-9 w-auto object-contain drop-shadow-xs" 
             />
-          </div>
+          </button>
 
           {/* Header Quick Action Icons - Role & Public Aware */}
           <div className="flex items-center gap-1.5 pr-0">
@@ -10792,6 +10954,9 @@ export default function App() {
               /* Feed/Grid Toggle for Gallery Page */
               <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
                 <button
+                  type="button"
+                  aria-label="Tampilan Feed"
+                  aria-pressed={galleryViewMode === "feed"}
                   onClick={() => setGalleryViewMode("feed")}
                   className={`p-2 rounded-lg transition-all ${
                     galleryViewMode === "feed"
@@ -10803,6 +10968,9 @@ export default function App() {
                   <List className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
+                  aria-label="Tampilan Grid"
+                  aria-pressed={galleryViewMode === "grid"}
                   onClick={() => setGalleryViewMode("grid")}
                   className={`p-2 rounded-lg transition-all ${
                     galleryViewMode === "grid"
@@ -10826,12 +10994,13 @@ export default function App() {
                 {authUser && (
                   <button
                     type="button"
+                    aria-label="Pusat Notifikasi"
                     onClick={() => {
                       triggerHaptic("light");
                       setPage("notifikasi");
                     }}
                     title="Pusat Notifikasi & Update Data"
-                    className={`w-8 h-8 rounded-full relative flex items-center justify-center transition-all active:scale-95 ${
+                    className={`w-9 h-9 rounded-full relative flex items-center justify-center transition-all active:scale-95 ${
                       page === "galeri-logbook"
                         ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
                         : "bg-white/90 backdrop-blur-xl border border-white/80 hover:bg-sky-50 hover:text-sky-700 text-slate-600 shadow-xs"
@@ -10857,15 +11026,16 @@ export default function App() {
                     </div>
                     <button
                       type="button"
+                      aria-label={`Keluar akun ${authUser.name}`}
                       onClick={handleLogout}
                       title={`Keluar akun (${authUser.name})`}
-                      className={`w-6 h-6 rounded-full flex items-center justify-center transition-all active:scale-95 ${
+                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-95 ${
                         page === "galeri-logbook"
                           ? "bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-500"
                           : "bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-400"
                       }`}
                     >
-                      <LogOut className="w-3 h-3"/>
+                      <LogOut className="w-3.5 h-3.5"/>
                     </button>
                   </div>
                 ) : (
@@ -11388,7 +11558,7 @@ export default function App() {
     </main>
 
       {/* Floating Bottom Nav Dock - Role & Public Aware with Fluid Spring Pill */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 px-4 pb-4 pt-1 pointer-events-none flex justify-center">
+      <div className="fixed bottom-0 left-0 right-0 z-30 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-1 pointer-events-none flex justify-center">
         <nav className="pointer-events-auto w-full max-w-md bg-white/95 backdrop-blur-2xl rounded-full shadow-[0_12px_36px_-8px_rgba(12,78,140,0.18),0_4px_12px_rgba(0,0,0,0.05)] ring-1 ring-slate-900/5 px-2 py-1.5 flex items-center justify-around border border-white/60">
           {navItems.map(nav=>{
             const isPresensiItem = nav.label === "Presensi";
@@ -11664,9 +11834,6 @@ export default function App() {
         }}
       />
       </Suspense>
-
-      {/* Global Custom Dialog Modal (Alert, Confirm, Prompt & Undo Toast) */}
-      <CustomDialogModal />
 
     </div>
   );

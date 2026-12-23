@@ -6,32 +6,47 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "fullscreen"],
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#F4F8FF",
-  "theme_color": "#F4F8FF",
+  "theme_color": "#0C4E8C",
   "orientation": "portrait",
   "categories": ["education", "productivity"],
   "lang": "id",
   "dir": "ltr",
   "icons": [
     {
-      "src": "app-icon.png",
-      "sizes": "192x192 512x512",
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icon.png",
+      "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "app-icon.png",
-      "sizes": "192x192 512x512",
+      "src": "/app-icon.png",
+      "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "maskable"
     }
   ],
   "screenshots": [
     {
-      "src": "og-image.jpg",
-      "sizes": "1200x630",
-      "type": "image/jpeg"
+      "src": "/assets/screenshots/mobile-narrow.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Tampilan Mobile SYAMSA"
+    },
+    {
+      "src": "/assets/screenshots/desktop-wide.png",
+      "sizes": "1440x900",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Tampilan Desktop SYAMSA"
     }
   ],
   "prefer_related_applications": false

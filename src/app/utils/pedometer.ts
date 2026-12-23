@@ -77,6 +77,7 @@ export class PedometerService {
   public static readonly MIN_DISPLACEMENT_METERS = 15;
 
   private onTelemetryCallback?: (data: PedometerTelemetry) => void;
+  private lastTelemetryEmitTime = 0;
 
   constructor() {
     this.handleMotion = this.handleMotion.bind(this);
@@ -314,7 +315,11 @@ export class PedometerService {
 
     this.prevSlope = currentSlope;
     this.prevMagnitude = this.filteredMagnitude;
-    this.emitTelemetry();
+    // Throttle high-frequency sensor telemetry (60-100Hz -> max ~10Hz) while still emitting immediately on validated steps
+    if (now - this.lastTelemetryEmitTime >= 100) {
+      this.lastTelemetryEmitTime = now;
+      this.emitTelemetry();
+    }
   }
 
   private onStepValidated(stepCount: number) {
