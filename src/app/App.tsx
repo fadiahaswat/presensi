@@ -1135,8 +1135,8 @@ function PageDashboard({
 
           {/* Middle: Full-width Greeting */}
           <div>
-            <h1 className="text-white text-xl sm:text-2xl md:text-3xl font-black tracking-tight leading-tight">
-              {authUser ? `Ahlan, Ustaz ${getMusyrifCallName(authUser.name)}!` : "SYAMSA Presensi"}
+            <h1 className="text-white text-xl sm:text-2xl md:text-3xl font-black tracking-[0.009em] md:tracking-[0.004em] leading-tight">
+              {authUser ? `Ahlan, Ustaz ${getMusyrifCallName(authUser.name)}!` : "Presensi Asrama Mu’allimin"}
             </h1>
             <p className="text-sky-100/90 text-xs sm:text-sm font-medium mt-0.5">
               {format(now, "EEEE, d MMMM yyyy", { locale: id })}
