@@ -1,4 +1,4 @@
+# The shared SPA shell carries noindex, including private routes.
+# Allow crawling so well-behaved search engines can read this directive.
 User-agent: *
 Allow: /
-
-Sitemap: https://syamsa.web.id/sitemap.xml

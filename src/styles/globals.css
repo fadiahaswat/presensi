@@ -85,3 +85,9 @@ html, body {
   background: rgba(100, 116, 139, 0.4);
 }
 
+
+/* Keep keyboard focus visible without changing pointer behavior. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #0c81e4;
+  outline-offset: 2px;
+}
