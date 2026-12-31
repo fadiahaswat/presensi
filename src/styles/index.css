@@ -2,3 +2,26 @@
 @import './tailwind.css';
 @import './theme.css';
 @import './globals.css';
+/* Dashboard Hijri and prayer pills only. Text gets the missing area of
+   a quarter-circle back as inset; centre dots and icons in the endcaps.
+   Fallback: keep original utility spacing without :has(). */
+@supports selector(button:has(> svg)) and (height: 1lh) {
+  button.rounded-full.inline-flex.bg-white\/15.py-1.px-2\.5 {
+    --cap-radius: calc(.25rem + .5lh);
+    --text-inset: calc(.625rem + .214602 * var(--cap-radius)); /* 1 − π/4 */
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    padding-inline: var(--text-inset);
+    gap: .375rem;
+    gap: max(.25rem, .625rem - (1lh - 1cap) / 2);
+  }
+  button.rounded-full.inline-flex.bg-white\/15.py-1.px-2\.5:has(> .animate-pulse:first-child) {
+    padding-inline-start: calc(var(--cap-radius) - .1875rem);
+  }
+  button.rounded-full.inline-flex.bg-white\/15.py-1.px-2\.5:has(> svg.w-3:last-child) {
+    padding-inline-end: calc(var(--cap-radius) - .375rem);
+  }
+  button.rounded-full.inline-flex.bg-white\/15.py-1.px-2\.5 > :is(svg, .animate-pulse) {
+    flex-shrink: 0;
+  }
+}
