@@ -29,3 +29,13 @@ for (const page of ["privacy", "usage"]) {
   }
 }
 console.log("Scoped light notices: text/link contrast ≥ 4.5:1 verified.");
+
+// The login modal uses its existing AnimatePresence lifecycle, with no extra
+// timing delay in authentication. Reduced-motion users get immediate states.
+const login = readFileSync("src/app/components/LoginModal.tsx", "utf8");
+assert.match(login, /const enter = reduced \? 0 : 0\.25/);
+assert.match(login, /const leave = reduced \? 0 : 0\.15/);
+assert.match(login, /useReducedMotion\(\)/);
+assert.match(login, /inert=\{!isPresent\}/);
+assert.match(login, /y: reduced \? 0 : 8/);
+console.log("Login motion: enter/exit timing and reduced-motion source checks verified.");

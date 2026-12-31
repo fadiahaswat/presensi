@@ -1,8 +1,26 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { X, ShieldAlert, ShieldCheck, CheckCircle2, RefreshCw } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion, useIsPresent } from "motion/react";
+import type { Variants } from "motion/react";
 import syamsaLogomark from "../../assets/branding/Logomark.webp";
-import { modalBackdropVariants, modalContentVariants, triggerHaptic } from "../utils/animations";
+import { triggerHaptic } from "../utils/animations";
+
+// Short, non-bouncy login transition. Keep the authenticated flow unchanged.
+const loginMotion = (reduced: boolean) => {
+  const enter = reduced ? 0 : 0.25;
+  const leave = reduced ? 0 : 0.15;
+  const backdrop: Variants = {
+    initial: { opacity: reduced ? 1 : 0 },
+    animate: { opacity: 1, transition: { duration: enter, ease: "easeOut" } },
+    exit: { opacity: 0, transition: { duration: leave, ease: "easeIn" } },
+  };
+  const content: Variants = {
+    initial: { opacity: reduced ? 1 : 0, y: reduced ? 0 : 8 },
+    animate: { opacity: 1, y: 0, transition: { duration: enter, ease: [0.16, 1, 0.3, 1] } },
+    exit: { opacity: 0, y: reduced ? 0 : 4, transition: { duration: leave, ease: [0.4, 0, 1, 1] } },
+  };
+  return { backdrop, content };
+};
 
 export type Role = "pamong" | "koordinator_musyrif" | "koordinator_gedung" | "musyrif" | "kaur_kis" | "wadir4";
 
@@ -76,6 +94,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   musyrifSource,
   onInjectMaster,
 }) => {
+  const reducedMotion = useReducedMotion();
+  const isPresent = useIsPresent();
+  const { backdrop, content } = loginMotion(Boolean(reducedMotion));
   const [errorMsg, setErrorMsg]     = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isGisLoaded, setIsGisLoaded] = useState(false);
@@ -226,7 +247,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   return (
     <motion.div 
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md" 
-      variants={modalBackdropVariants}
+      variants={backdrop}
+      style={{ pointerEvents: isPresent ? "auto" : "none" }}
+      inert={!isPresent}
       initial="initial"
       animate="animate"
       exit="exit"
@@ -236,7 +259,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         className="bg-white w-full max-w-sm rounded-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-lg flex flex-col border border-slate-200"
         role="dialog"
         aria-labelledby="syamsa-login-title"
-        variants={modalContentVariants}
+        variants={content}
         onClick={e=>e.stopPropagation()}
       >
         {/* Header */}
