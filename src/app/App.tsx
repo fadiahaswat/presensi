@@ -18,10 +18,6 @@ import {
   subWeeks, addWeeks, subYears, addYears
 } from "date-fns";
 import { id } from "date-fns/locale";
-import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  LineChart, Line, CartesianGrid, RadialBarChart, RadialBar, PieChart, Pie, Cell
-} from "recharts";
 import syamsaPrimaryLogo from "../assets/branding/Primary Logo.webp";
 import syamsaLogomark from "../assets/branding/Logomark.webp";
 import { getReadNotificationMap, buildSystemNotificationItems } from "./utils/notificationUtils";
@@ -46,6 +42,7 @@ import { LazyImage } from "./components/LazyImage";
 import { AppSkeleton } from "./components/AppSkeleton";
 
 
+const AttendanceTrendChart = lazy(() => import("./components/AttendanceTrendChart"));
 const IzinPengajuanModal = lazy(() => import("./components/IzinPengajuanModal").then(m => ({ default: m.IzinPengajuanModal })));
 const PageSantriIzin = lazy(() => import("./components/PageSantriIzin").then(m => ({ default: m.PageSantriIzin })));
 const PageNotifikasi = lazy(() => import("./components/PageNotifikasi").then(m => ({ default: m.PageNotifikasi })));
@@ -496,6 +493,10 @@ function Av({ name, src, sz="md" }: { name: string; src?: string; sz?: "xs"|"sm"
       <img
         src={src}
         alt={name}
+        width={{ xs: 24, sm: 32, md: 36, lg: 48 }[sz]}
+        height={{ xs: 24, sm: 32, md: 36, lg: 48 }[sz]}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
         className={`${c} rounded-full object-cover flex-shrink-0 shadow-md ring-2 ring-white/90 select-none`}
@@ -1084,6 +1085,9 @@ function PageDashboard({
           <img
             src={syamsaLogomark}
             alt=""
+            width={1024}
+            height={1024}
+            decoding="async"
             className="w-60 h-60 sm:w-80 sm:h-80 object-contain brightness-0 invert rotate-[-10deg]"
           />
         </div>
@@ -6139,16 +6143,9 @@ function PageRiwayat({
                 <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#0C4E8C]"/><span className="text-[10px] text-slate-400 font-medium">Maghrib</span></div>
               </div>
             </div>
-            <ResponsiveContainer width="100%" height={110}>
-              <BarChart data={trendData} barGap={4} barCategoryGap="30%">
-                <XAxis dataKey="month" tick={{fontSize:10,fill:"#94a3b8",fontFamily:"'JetBrains Mono',monospace"}} axisLine={false} tickLine={false}/>
-                <YAxis domain={[0,100]} tick={{fontSize:10,fill:"#94a3b8",fontFamily:"'JetBrains Mono',monospace"}} axisLine={false} tickLine={false} tickFormatter={v=>`${v}%`} width={28}/>
-                <Tooltip contentStyle={{background:"#fff",border:"none",boxShadow:"0 8px 24px rgba(0,0,0,.1)",borderRadius:12,fontSize:12}} formatter={(v:number,n:string)=>[`${v}%`,n==="subuh"?"Subuh":n==="ashar"?"Ashar":"Maghrib"]}/>
-                <Bar dataKey="subuh"   name="subuh"   fill="#f59e0b" radius={[4,4,0,0]}/>
-                <Bar dataKey="ashar"   name="ashar"   fill="#f97316" radius={[4,4,0,0]}/>
-                <Bar dataKey="maghrib" name="maghrib"  fill="#0C4E8C" radius={[4,4,0,0]}/>
-              </BarChart>
-            </ResponsiveContainer>
+            <Suspense fallback={<div role="status" aria-label="Memuat grafik tren" className="h-[110px] bg-slate-100 rounded-lg animate-pulse" />}>
+              <AttendanceTrendChart trendData={trendData} />
+            </Suspense>
           </div>}/>
 
           {/* Unified All-in-One Calendar & Attendance Hub */}
@@ -10922,6 +10919,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:text-slate-900">Lewati ke konten utama</a>
       {/* Seamless Header - Non-sticky & Natural Scroll */}
       <header className={`w-full transition-colors ${page === "galeri-logbook" ? "bg-white pt-[max(env(safe-area-inset-top),0.875rem)] pb-2.5 border-b border-slate-100" : "pt-[max(env(safe-area-inset-top),1.25rem)] pb-1"}`}>
         <div className={`${page === "galeri-logbook" ? "max-w-lg" : "max-w-2xl"} mx-auto px-4 flex items-center justify-between gap-3`}>
@@ -10943,7 +10941,10 @@ export default function App() {
           >
             <img 
               src={syamsaPrimaryLogo} 
-              alt="Logo syamsa" 
+              alt="Logo Syamsa"
+              width={2000}
+              height={518}
+              decoding="async"
               className="h-8 sm:h-9 w-auto object-contain drop-shadow-xs" 
             />
           </button>
@@ -11056,7 +11057,7 @@ export default function App() {
       </header>
 
       {/* Main */}
-      <main className={
+      <main id="main-content" tabIndex={-1} className={
         page === "galeri-logbook"
           ? "w-full max-w-lg mx-auto px-0 py-0 pb-24 flex-1"
           : (page === "rekap-solat-koordinator" || page === "rekap")
@@ -11555,6 +11556,10 @@ export default function App() {
           )}
         </AnimatePresence>
       </Suspense>
+      <footer className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-slate-200 mt-6 pt-4 text-xs text-slate-700">
+        <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">Informasi privasi (draf) <span className="sr-only">(tab baru)</span></a>
+        <a className="underline underline-offset-2" href="/usage.html" target="_blank" rel="noopener noreferrer">Panduan penggunaan (draf) <span className="sr-only">(tab baru)</span></a>
+      </footer>
     </main>
 
       {/* Floating Bottom Nav Dock - Role & Public Aware with Fluid Spring Pill */}
